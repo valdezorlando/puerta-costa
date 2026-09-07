@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Puerta Costa - Panel</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+    body { font-family: Arial, sans-serif; background-color: #FDF6EC; margin: 0; padding: 20px; }
+    h1 { color: #333; text-align: center; }
+    .tabs { display: flex; justify-content: center; gap: 10px; margin-bottom: 20px; }
+    .tabs button { padding: 10px 20px; border: none; border-radius: 6px; cursor: pointer; background: #ddd; font-size: 14px; }
+    .tabs button.activa { background: #4fa8a3; color: #fff; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 20px; }
+    th, td { padding: 10px; text-align: left; border-bottom: 1px solid #eee; font-size: 13px; }
+    th { background-color: #4fa8a3; color: #fff; }
+    tr:hover { background-color: #f5f5f5; }
+    button.cancelar { background-color: #e74c3c; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+    button.cancelar:hover { background-color: #c0392b; }
+    button.avisar { background-color: #25D366; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+    button.avisar:hover { background-color: #1DA851; }
+    .tarjeta-auto { background: #fff; border-radius: 10px; padding: 15px 20px; margin-bottom: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    .tarjeta-auto.completo { border-left: 6px solid #25D366; }
+    .tarjeta-auto.incompleto { border-left: 6px solid #ccc; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 12px; color: #fff; margin-left: 10px; }
+    .badge.completo { background: #25D366; }
+    .badge.incompleto { background: #999; }
+    #estado, #estado-flota { text-align: center; color: #414040; margin-bottom: 10px; }
+    #vacio, #vacio-flota { text-align: center; color: #999; padding: 30px; }
+</style>
+</head>
+<body>
+
+<h1>Panel de Reservas - Puerta Costa</h1>
+
+<div class="tabs">
+    <button id="tab-reservas" class="activa" onclick="mostrarPestana('reservas')">Reservas</button>
+    <button id="tab-flota" onclick="mostrarPestana('flota')">Flota</button>
+    <button id="tab-mapa" onclick="mostrarPestana('mapa')">Mapa en vivo</button>
+</div>
+
+<div id="vista-reservas">
+    <p id="estado">Cargando reservas...</p>
+    <table id="tabla-reservas" style="display:none;">
+        <thead>
+            <tr>
+                <th>ID</th><th>Auto</th><th>Creado</th><th>Zona</th><th>Destino</th>
+                <th>Modalidad</th><th>Butacas</th><th>Fecha ida</th><th>Fecha vuelta</th>
+                <th>Mascota</th><th>Total</th><th></th>
+            </tr>
+        </thead>
+        <tbody id="cuerpo-tabla"></tbody>
+    </table>
+    <p id="vacio" style="display:none;">No hay reservas todavía.</p>
+</div>
+
+<div id="vista-flota" style="display:none;">
+    <p id="estado-flota">Cargando flota...</p>
+    <div id="contenedor-flota"></div>
+</div>
+
+<div id="vista-mapa" style="display:none;">
+    <div id="mapa-vivo" style="height:500px;border-radius:10px;"></div>
+</div>
+
+<script>
+const URL_API = "http://localhost:3000/reservas";
+const URL_FLOTA = "http://localhost:3000/flota";
+
+function mostrarPestana(cual) {
+    document.getElementById("vista-reservas").style.display = cual === "reservas" ? "block" : "none";
+    document.getElementById("vista-flota").style.display = cual === "flota" ? "block" : "none";
+    document.getElementById("vista-mapa").style.display = cual === "mapa" ? "block" : "none";
+    document.getElementById("tab-reservas").className = cual === "reservas" ? "activa" : "";
+    document.getElementById("tab-flota").className = cual === "flota" ? "activa" : "";
+    document.getElementById("tab-mapa").className = cual === "mapa" ? "activa" : "";
+    if (cual === "flota") cargarFlota();
+    if (cual === "mapa") cargarMapa();
+}
+
+function formatearFecha(fechaISO) {
+    if (!fechaISO) return "-";
+    const partes = fechaISO.split("-");
+    if (partes.length !== 3) return fechaISO;
+    const [anio, mes, dia] = partes;
+    return dia + "/" + mes + "/" + anio;
+}
+
+function cargarReservas() {
+    fetch(URL_API)
+        .then(function(res) { return res.json(); })
+        .then(function(reservas) {
+            const estado = document.getElementById("estado");
+            const tabla = document.getElementById("tabla-reservas");
+            const vacio = document.getElementById("vacio");
+            const cuerpo = document.getElementById("cuerpo-tabla");
+
+            estado.style.display = "none";
+            cuerpo.innerHTML = "";
+
+            if (reservas.length === 0) {
+                tabla.style.display = "none";
+                vacio.style.display = "block";
+                return;
+            }
+
+            vacio.style.display = "none";
+            tabla.style.display = "table";
+
+            const ordenadas = reservas.slice().reverse();
+
+            ordenadas.forEach(function(r) {
+                const fila = document.createElement("tr");
+                fila.innerHTML =
+                    "<td>" + (r.id || "-") + "</td>" +
+                    "<td>" + (r.auto || "-") + "</td>" +
+                    "<td>" + (r.creadoEn || "-") + "</td>" +
+                    "<td>" + (r.zona || "-") + "</td>" +
+                    "<td>" + (r.destino || "-") + "</td>" +
+                    "<td>" + (r.tipoContratacion || "-") + "</td>" +
+                    "<td>" + (r.cantidadButacas ?? "-") + "</td>" +
+                    "<td>" + formatearFecha(r.fechaIda) + "</td>" +
+                    "<td>" + formatearFecha(r.fechaVuelta) + "</td>" +
+                    "<td>" + (r.mascota ? "Sí" : "No") + "</td>" +
+                    "<td>" + (r.total || "-") + "</td>" +
+                    "<td></td>";
+
+                const celdaBoton = fila.lastElementChild;
+                if (r.id) {
+                    const boton = document.createElement("button");
+                    boton.textContent = "Cancelar";
+                    boton.className = "cancelar";
+                    boton.addEventListener("click", function() { cancelarReserva(r.id); });
+                    celdaBoton.appendChild(boton);
+                } else {
+                    celdaBoton.textContent = "(sin id)";
+                }
+
+                cuerpo.appendChild(fila);
+            });
+        })
+        .catch(function(err) {
+            document.getElementById("estado").textContent = "Error al conectar con el servidor. ¿Está corriendo node index.js?";
+            console.error(err);
+        });
+}
+
+function cancelarReserva(id) {
+    if (!confirm("¿Seguro que querés cancelar la reserva #" + id + "?")) return;
+    fetch(URL_API + "/" + id, { method: "DELETE" })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            alert(data.mensaje || data.error);
+            cargarReservas();
+            cargarFlota();
+        })
+        .catch(function(err) { alert("Error al cancelar la reserva."); console.error(err); });
+}
+
+function armarMensajeWhatsapp(auto) {
+    let texto = "Hola! Tenés un viaje asignado.\n";
+    texto += "Destino: " + (auto.destino || "-") + "\n";
+    texto += "Pasajeros:\n";
+    auto.reservas.forEach(function(r) {
+        texto += "- " + (r.nombrePasajero || "Pasajero") + "\n";
+    });
+    texto += "\nIngresá a tu panel para ver el detalle completo (direcciones, mapa, botón de inicio de viaje):\n";
+    texto += "http://127.0.0.1:5500/chofer.html?auto=" + auto.auto;
+    return encodeURIComponent(texto);
+}
+
+function avisarChofer(auto) {
+    if (!auto.telefono) {
+        alert("No hay teléfono cargado para el auto #" + auto.auto + ".");
+        return;
+    }
+    const mensaje = armarMensajeWhatsapp(auto);
+    window.open("https://wa.me/" + auto.telefono + "?text=" + mensaje, "_blank");
+}
+
+function cargarFlota() {
+    fetch(URL_FLOTA)
+        .then(function(res) { return res.json(); })
+        .then(function(flota) {
+            document.getElementById("estado-flota").style.display = "none";
+            const contenedor = document.getElementById("contenedor-flota");
+            contenedor.innerHTML = "";
+
+            flota.forEach(function(auto) {
+                const div = document.createElement("div");
+                div.className = "tarjeta-auto " + (auto.completo ? "completo" : "incompleto");
+
+                let html = "<strong>Auto #" + auto.auto + "</strong> (" + auto.combustible + ")";
+                html += "<span class='badge " + (auto.completo ? "completo" : "incompleto") + "'>" + (auto.completo ? "COMPLETO" : "disponible") + "</span>";
+
+                if (auto.destino) {
+                    html += "<p>Destino: " + auto.destino + " — " + auto.reservas.length + " reserva(s)</p>";
+                }
+
+                if (auto.viajeIda && auto.viajeIda.horaInicio && auto.viajeIda.horaFin) {
+                    const minIda = Math.round((new Date(auto.viajeIda.horaFin) - new Date(auto.viajeIda.horaInicio)) / 60000);
+                    html += "<p>Duración viaje de ida: " + minIda + " minutos</p>";
+                }
+
+                if (auto.viajeVuelta && auto.viajeVuelta.horaInicio && auto.viajeVuelta.horaFin) {
+                    const minVuelta = Math.round((new Date(auto.viajeVuelta.horaFin) - new Date(auto.viajeVuelta.horaInicio)) / 60000);
+                    html += "<p>Duración viaje de vuelta: " + minVuelta + " minutos</p>";
+                    if (auto.viajeIda && auto.viajeIda.horaInicio && auto.viajeIda.horaFin) {
+                        const minIda = Math.round((new Date(auto.viajeIda.horaFin) - new Date(auto.viajeIda.horaInicio)) / 60000);
+                        html += "<p><strong>Tiempo total (ida + vuelta): " + (minIda + minVuelta) + " minutos</strong></p>";
+                    }
+                }
+
+                if (auto.costoViaje) {
+                    html += "<p>Costo estimado del viaje: combustible $" + auto.costoViaje.costoCombustible.toLocaleString("es-AR") +
+                            " + peajes $" + auto.costoViaje.peajes.toLocaleString("es-AR") +
+                            " = <strong>$" + auto.costoViaje.costoTotal.toLocaleString("es-AR") + "</strong></p>";
+                }
+
+                if (auto.reservas.length === 0) {
+                    html += "<p style='color:#999'>Sin reservas asignadas todavía.</p>";
+                }
+
+                div.innerHTML = html;
+
+                if (auto.completo) {
+                    const boton = document.createElement("button");
+                    boton.textContent = "Avisar al chofer por WhatsApp";
+                    boton.className = "avisar";
+                    boton.addEventListener("click", function() { avisarChofer(auto); });
+                    div.appendChild(boton);
+                }
+
+                contenedor.appendChild(div);
+            });
+        })
+        .catch(function(err) {
+            document.getElementById("estado-flota").textContent = "Error al conectar con el servidor.";
+            console.error(err);
+        });
+}
+
+let mapaVivo = null;
+const marcadoresAutos = {};
+
+function cargarMapa() {
+    if (!mapaVivo) {
+        mapaVivo = L.map("mapa-vivo").setView([-36.5, -57.5], 8);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            attribution: "© OpenStreetMap — Puerta Costa"
+        }).addTo(mapaVivo);
+    }
+
+    Promise.all([
+        fetch(URL_FLOTA).then(function(r) { return r.json(); }),
+        fetch("http://localhost:3000/ubicaciones").then(function(r) { return r.json(); })
+    ]).then(function(resultados) {
+        const flota = resultados[0];
+        const ubicaciones = resultados[1];
+
+        flota.forEach(function(auto) {
+            const enCurso = (auto.viajeIda && auto.viajeIda.estado === "en_curso") ||
+                             (auto.viajeVuelta && auto.viajeVuelta.estado === "en_curso");
+            const ubicacion = ubicaciones.find(function(u) { return u.auto === auto.auto; });
+
+            if (enCurso && ubicacion) {
+                const popup = "Auto #" + auto.auto + " — " + (auto.destino || "sin destino") +
+                              "<br>Actualizado: " + new Date(ubicacion.actualizado).toLocaleTimeString("es-AR");
+                if (marcadoresAutos[auto.auto]) {
+                    marcadoresAutos[auto.auto].setLatLng([ubicacion.lat, ubicacion.lng]).setPopupContent(popup);
+                } else {
+                    marcadoresAutos[auto.auto] = L.marker([ubicacion.lat, ubicacion.lng]).addTo(mapaVivo).bindPopup(popup);
+                }
+            } else if (marcadoresAutos[auto.auto]) {
+                mapaVivo.removeLayer(marcadoresAutos[auto.auto]);
+                delete marcadoresAutos[auto.auto];
+            }
+        });
+    });
+}
+
+setInterval(function() {
+    if (document.getElementById("vista-mapa").style.display === "block") cargarMapa();
+}, 15000);
+
+cargarReservas();
+</script>
+</body>
+</html>

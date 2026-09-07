@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>bienvenidos a puerta costa</title>
+    <link rel="stylesheet" href="estilo.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+
+<header>
+   <div class="logo">Puerta Costa</div>
+    <nav>
+        <a href="#reserva">Reservar</a>
+        <a href="#beneficios">Por qué elegirnos</a>
+        <a href="#contacto">Contacto</a>
+    </nav>
+</header>
+
+<section class="hero">
+    <h1>Te llevamos hasta la costa, puerta a puerta</h1>
+    <p>viajes compartidos o auto entero. llevamos tu mascota</p>
+    <a href="#reserva" class="boton-hero">Reservar ahora</a>
+</section>
+
+<section id="beneficios" class="beneficios">
+    <h2>Por qué elegirnos</h2>
+    <div class="tarjetas">
+        <div class="tarjeta">
+            <h3>Puerta a puerta</h3>
+            <p>Te buscamos y te dejamos donde estés, sin combis ni terminales.</p>
+        </div>
+        <div class="tarjeta">
+            <h3>Mascotas bienvenidas</h3>
+            <p>Viajan en upa sin cargo, o con su propia butaca si preferís.</p>
+        </div>
+        <div class="tarjeta">
+            <h3>Pago seguro online</h3>
+            <p>Reservá con una seña del 20% y quedate tranquilo.</p>
+        </div>
+    </div>
+</section>
+
+<section class="carrusel">
+    <div class="carrusel-contenedor">
+        <div class="carrusel-item">
+            <img src="imagenes/San Clemente.jpeg" alt="San Clemente del Tuyú">
+            <div class="texto-lugar"><h3>San Clemente del Tuyú</h3><p>La puerta de entrada a la Costa Atlántica bonaerense, con el famoso Mundo Marino y extensas playas de arena fina.</p></div>
+        </div>
+        <div class="carrusel-item">
+            <img src="imagenes/lastoninas.jpg" alt="Las Toninas">
+            <div class="texto-lugar"><h3>Las Toninas</h3><p>Un balneario tranquilo, ideal para quienes buscan playas menos concurridas cerca de San Clemente.</p></div>
+        </div>
+        <div class="carrusel-item">
+            <img src="imagenes/SANTA-TERESITA.jpg" alt="Santa Teresita">
+            <div class="texto-lugar"><h3>Santa Teresita</h3><p>Una de las localidades más elegidas del Partido de la Costa, con rambla activa y buena oferta gastronómica.</p></div>
+        </div>
+        <div class="carrusel-item">
+            <img src="imagenes/mar_del_tuyu.jpeg" alt="Mar del Tuyú">
+            <div class="texto-lugar"><h3>Mar del Tuyú</h3><p>Balneario tranquilo y familiar, entre Santa Teresita y Costa del Este.</p></div>
+        </div>
+        <div class="carrusel-item">
+            <img src="imagenes/aguas_verdes.jfif" alt="Aguas Verdes">
+            <div class="texto-lugar"><h3>Aguas Verdes</h3><p>Playas amplias y arboladas, uno de los balnearios más verdes del Partido de la Costa.</p></div>
+        </div>
+        <div class="carrusel-item">
+            <img src="imagenes/san_bernardo.jfif" alt="San Bernardo">
+            <div class="texto-lugar"><h3>San Bernardo</h3><p>Reconocido por su bosque de pinos y eucaliptos junto al mar, uno de los más elegidos por familias.</p></div>
+        </div>
+        <div class="carrusel-item">
+            <img src="imagenes/mar_de_ajo.jfif" alt="Mar de Ajó">
+            <div class="texto-lugar"><h3>Mar de Ajó</h3><p>Uno de los balnearios más antiguos de la zona, con una rambla clásica y ambiente familiar.</p></div>
+        </div>
+        <div class="carrusel-item">
+            <img src="imagenes/pinamar.avif" alt="Pinamar">
+            <div class="texto-lugar"><h3>Pinamar</h3><p>Diseñada en los años 40 en medio de las dunas y los pinos, es uno de los destinos más sofisticados de la costa.</p></div>
+        </div>
+        <div class="carrusel-item">
+            <img src="imagenes/villa_gesell.jfif" alt="Villa Gesell">
+            <div class="texto-lugar"><h3>Villa Gesell</h3><p>Fundada por Carlos Gesell, combina playas extensas con una peatonal llena de vida en temporada.</p></div>
+        </div>
+        <div class="carrusel-item">
+            <img src="imagenes/mar_chiquita.jpeg" alt="Mar Chiquita">
+            <div class="texto-lugar"><h3>Mar Chiquita</h3><p>Conocida por su laguna costera, una reserva natural única sobre el litoral bonaerense.</p></div>
+        </div>
+        <div class="carrusel-item">
+            <img src="imagenes/mar-de-cobo.webp" alt="Mar de Cobo">
+            <div class="texto-lugar"><h3>Mar de Cobo</h3><p>Un balneario chico y tranquilo, de perfil bajo, a pocos minutos de Mar del Plata.</p></div>
+        </div>
+        <div class="carrusel-item">
+            <img src="imagenes/santa_clara_del_mar.jpg" alt="Santa Clara del Mar">
+            <div class="texto-lugar"><h3>Santa Clara del Mar</h3><p>Balneario familiar con playas amplias, a pocos kilómetros de Mar del Plata.</p></div>
+        </div>
+        <div class="carrusel-item">
+            <img src="imagenes/mar_del_plata.jfif" alt="Mar del Plata">
+            <div class="texto-lugar"><h3>Mar del Plata</h3><p>La ciudad balnearia más importante del país, con la histórica playa Bristol y una amplia oferta turística.</p></div>
+        </div>
+        <div class="carrusel-item">
+            <img src="imagenes/miramar.jpg" alt="Miramar">
+            <div class="texto-lugar"><h3>Miramar</h3><p>Conocida como la "Ciudad de los Niños", con playas extensas y el Vivero Florentino Ameghino.</p></div>
+        </div>
+    </div>
+</section>
+
+<section class="resenas">
+    <h2>Lo que dicen nuestros pasajeros</h2>
+    <div class="tarjetas-resenas">
+        <div class="resena">
+            <div class="avatar">MG</div>
+            <div class="estrellas">★★★★★</div>
+            <p>"Nos pasaron a buscar puntual y el auto impecable. Mucho mejor que el micro con los chicos chiquitos."</p>
+            <p class="nombre-resena">María Gómez</p>
+        </div>
+        <div class="resena">
+            <div class="avatar">JP</div>
+            <div class="estrellas">★★★★★</div>
+            <p>"Viajé con mi perro y no tuve ningún problema, el chofer muy amable en todo momento."</p>
+            <p class="nombre-resena">Juan Pérez</p>
+        </div>
+        <div class="resena">
+            <div class="avatar">LR</div>
+            <div class="estrellas">★★★★☆</div>
+            <p>"Buen servicio, cómodo y directo hasta la puerta de casa. Repito seguro."</p>
+            <p class="nombre-resena">Lucía Ramírez</p>
+        </div>
+    </div>
+</section>
+
+<section id="reserva">
+    <h2>Reservá tu viaje</h2>
+    <p>Completá el formulario para reservar tu viaje a la costa. Te contactaremos para confirmar los detalles.</p>
+
+    <form action="">
+        <select name="zona" id="zona">
+            <option value="origen">origen</option>
+            <option value="capital federal">caba</option>
+            <option value="zona norte">zona norte</option>
+            <option value="zona sur">zona sur</option>
+            <option value="zona oeste">zona oeste</option>
+        </select>
+
+        <select name="destino" id="destino">
+            <option value="destino">destino</option>
+            <optgroup label="Partido de la Costa">
+                <option value="San Clemente del Tuyú">San Clemente del Tuyú</option>
+                <option value="Las toninas">Las toninas</option>
+                <option value="santa teresita">Santa Teresita</option>
+                <option value="mar del tuyo">Mar del Tuyu</option>
+                <option value="aguas verdes">Aguas Verdes</option>
+                <option value="San Bernardo">San Bernardo</option>
+                <option value="mar de ajo">Mar de ajo</option>
+                <option value="Pinamar">Pinamar</option>
+                <option value="Villa Gesell">Villa Gesell</option>
+            </optgroup>
+            <optgroup label="Costa grande hasta Miramar">
+                <option value="Mar Chiquita">Mar Chiquita</option>
+                <option value="mar de cobo">Mar de Cobo</option>
+                <option value="Santa Clara Del Mar">Santa Clara Del Mar</option>
+                <option value="mar del plata">Mar del Plata</option>
+                <option value="Miramar">Miramar</option>
+            </optgroup>
+        </select>
+
+        <input type="text" id="nombre_pasajero" placeholder="Tu nombre" style="width:100%;padding:10px;margin-bottom:10px;border-radius:6px;border:1px solid #ccc;box-sizing:border-box;">
+
+        <input type="text" id="buscar_direccion" placeholder="Buscá tu dirección de recogida" style="width:100%;padding:10px;margin-bottom:6px;border-radius:6px;border:1px solid #ccc;box-sizing:border-box;">
+        <div id="mapa-recogida" style="height:220px;border-radius:10px;margin-bottom:10px;"></div>
+        <input type="hidden" id="direccion_origen">
+        <input type="hidden" id="lat_origen">
+        <input type="hidden" id="lng_origen">
+
+        <input type="text" id="buscar_direccion_destino" placeholder="Buscá la dirección u hotel en el destino" style="width:100%;padding:10px;margin-bottom:6px;border-radius:6px;border:1px solid #ccc;box-sizing:border-box;">
+        <div id="mapa-destino" style="height:220px;border-radius:10px;margin-bottom:10px;"></div>
+        <input type="hidden" id="direccion_destino">
+        <input type="hidden" id="lat_destino">
+        <input type="hidden" id="lng_destino">
+
+        <div class="radio">
+            <input type="radio" name="tipo_viaje" id="ida" value="ida">
+            <label for="ida">ida</label>
+        </div>
+        <div class="radio">
+            <input type="radio" name="tipo_viaje" id="vuelta" value="vuelta">
+            <label for="vuelta">vuelta</label>
+        </div>
+        <div class="radio">
+            <input type="radio" name="tipo_viaje" id="ida-vuelta" value="ida-vuelta">
+            <label for="ida-vuelta">ida-vuelta</label>
+        </div>
+
+        <div class="radio">
+            <input type="radio" name="tipo_contratacion" id="butaca" value="butaca">
+            <label for="butaca">asiento compartido</label>
+        </div>
+        <div class="radio">
+            <input type="radio" name="tipo_contratacion" id="exclusivo" value="exclusivo">
+            <label for="exclusivo">viaje exclusivo</label>
+        </div>
+
+        <div class="campo-fecha" id="campo-fecha-ida">
+            <label for="fecha_ida">Fecha de ida</label>
+            <input type="date" name="fecha_ida" id="fecha_ida">
+        </div>
+        <div class="campo-fecha" id="campo-fecha-vuelta">
+            <label for="fecha_vuelta">Fecha de vuelta</label>
+            <input type="date" name="fecha_vuelta" id="fecha_vuelta">
+        </div>
+
+        <div id="mapa-butacas">
+            <h3>Elegí tu butaca</h3>
+            <div class="fila-delantera">
+                <div class="asiento chofer">Chofer</div>
+                <div class="asiento" id="asiento-delantero">butaca delantera</div>
+            </div>
+            <div class="fila-trasera">
+                <div class="asiento" id="asiento-1">butaca atras 1</div>
+                <div class="asiento" id="asiento-2">butaca atras 2</div>
+                <div class="asiento" id="asiento-3">butaca atras 3</div>
+            </div>
+        </div>
+
+        <div class="checkbox">
+            <input type="checkbox" name="equipaje" id="equipaje" value="si">
+            <label for="equipaje">Viajo con equipaje</label>
+        </div>
+        <div class="checkbox">
+            <input type="checkbox" name="mascota" id="mascota" value="si">
+            <label for="mascota">Viajo con mascota</label>
+        </div>
+
+        <p>INCLUYE 1 MALETA Y UN BOLSO DE MANO POR PASAJERO</p>
+
+        <div class="checkbox">
+            <input type="checkbox" name="reposera" id="reposera" value="si">
+            <label for="reposera">Viajo con reposera</label>
+        </div>
+        <div class="checkbox">
+            <input type="checkbox" name="carpa" id="carpa" value="si">
+            <label for="carpa">Viajo con carpa</label>
+        </div>
+        <div class="checkbox">
+            <input type="checkbox" name="heladerita" id="heladerita" value="si">
+            <label for="heladerita">Viajo con heladerita</label>
+        </div>
+        <div class="checkbox">
+            <input type="checkbox" name="maleta_adicional" id="maleta_adicional" value="si">
+            <label for="maleta_adicional">Viajo con maleta adicional</label>
+        </div>
+
+        <div id="resumen-precio"></div>
+
+        <button type="submit">RESERVAR</button>
+
+        <div id="resumen-final" style="display:none;"></div>
+    </form>
+</section>
+
+<footer id="contacto">
+    <p>Puerta Costa</p>
+    <div class="redes">
+        <a href="https://wa.me/54911XXXXXXXX" target="_blank"><i class="fa-brands fa-whatsapp"></i></a>
+        <a href="https://instagram.com/puertacosta" target="_blank"><i class="fa-brands fa-instagram"></i></a>
+    </div>
+    <p>&copy; 2026 Puerta Costa</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Puerta Costa - Chofer</title>
+<style>
+    body { font-family: Arial, sans-serif; background: #FDF6EC; margin: 0; padding: 15px; }
+    h1 { color: #4fa8a3; text-align: center; font-size: 20px; }
+    .parada { background: #fff; border-radius: 10px; padding: 15px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+    .parada.recogido { opacity: 0.5; border-left: 6px solid #4fa8a3; }
+    .parada.pendiente { border-left: 6px solid #e74c3c; }
+    button { padding: 10px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; margin-top: 8px; margin-right: 6px; }
+    .btn-maps { background: #4285F4; color: #fff; }
+    .btn-recoger { background: #4fa8a3; color: #fff; }
+    .btn-viaje { background: #333; color: #fff; padding: 14px; width: 100%; font-size: 16px; margin-bottom: 15px; }
+    .btn-viaje.finalizar { background: #e74c3c; }
+    #sin-viaje { text-align: center; color: #999; padding: 40px; }
+</style>
+</head>
+<body>
+
+<h1>Puerta Costa — Panel del Chofer</h1>
+<div id="contenido">Cargando...</div>
+
+<script>
+const params = new URLSearchParams(window.location.search);
+const AUTO = params.get("auto");
+const API = "http://localhost:3000";
+
+let intervaloUbicacion = null;
+
+function enviarUbicacion() {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(function(pos) {
+        fetch(API + "/ubicacion", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ auto: AUTO, lat: pos.coords.latitude, lng: pos.coords.longitude })
+        });
+    });
+}
+
+function actualizarSeguimiento(datos) {
+    const enCurso = (datos.viajeIda && datos.viajeIda.estado === "en_curso") ||
+                     (datos.viajeVuelta && datos.viajeVuelta.estado === "en_curso");
+
+    if (enCurso && !intervaloUbicacion) {
+        enviarUbicacion();
+        intervaloUbicacion = setInterval(enviarUbicacion, 20000);
+    } else if (!enCurso && intervaloUbicacion) {
+        clearInterval(intervaloUbicacion);
+        intervaloUbicacion = null;
+    }
+}
+
+function cargar() {
+    if (!AUTO) {
+        document.getElementById("contenido").innerHTML = "<p id='sin-viaje'>Abrí este link con ?auto=NUMERO (ej: chofer.html?auto=1)</p>";
+        return;
+    }
+    fetch(API + "/chofer/" + AUTO).then(function(r) { return r.json(); }).then(renderizar);
+}
+
+function renderizar(datos) {
+    actualizarSeguimiento(datos);
+
+    const cont = document.getElementById("contenido");
+    if (!datos.destino) {
+        cont.innerHTML = "<p id='sin-viaje'>No tenés viajes asignados por ahora.</p>";
+        return;
+    }
+
+    let html = "<p><strong>Destino:</strong> " + datos.destino + "</p>";
+
+    const ida = datos.viajeIda;
+    if (!ida || ida.estado === "no_iniciado") {
+        html += "<button class='btn-viaje' onclick='iniciarTramo(\"ida\")'>Iniciar viaje de ida</button>";
+    } else if (ida.estado === "en_curso") {
+        html += "<button class='btn-viaje finalizar' onclick='finalizarTramo(\"ida\")'>Finalizar viaje de ida</button>";
+    } else {
+        html += "<p>✅ Viaje de ida finalizado.</p>";
+    }
+
+    html += "<h3>Paradas (orden de recogida)</h3>";
+    datos.reservas.forEach(function(r) {
+        const clase = r.estadoRecogida === "recogido" ? "recogido" : "pendiente";
+        html += "<div class='parada " + clase + "'>";
+        html += "<strong>" + r.nombrePasajero + "</strong> (" + r.tipoContratacion + ", butacas: " + r.butacasSeleccionadas.join(",") + ")";
+        if (r.mascota) html += " 🐾";
+        html += "<br>Recoger en: " + (r.direccionOrigen || "sin dirección");
+        if (r.direccionDestino) html += "<br>Llevar a: " + r.direccionDestino;
+        html += "<br>";
+        if (r.direccionOrigen) {
+            html += "<button class='btn-maps' onclick='abrirMaps(" + r.latOrigen + "," + r.lngOrigen + ", \"" + encodeURIComponent(r.direccionOrigen) + "\")'>Ir a buscar (Maps)</button>";
+        }
+        if (r.direccionDestino) {
+            html += "<button class='btn-maps' onclick='abrirMaps(" + r.latDestino + "," + r.lngDestino + ", \"" + encodeURIComponent(r.direccionDestino) + "\")'>Ir al destino (Maps)</button>";
+        }
+        if (r.estadoRecogida !== "recogido") {
+            html += "<button class='btn-recoger' onclick='marcarRecogido(" + r.id + ")'>Marcar recogido</button>";
+        }
+        html += "</div>";
+    });
+
+    if (datos.fechaVuelta) {
+        const vuelta = datos.viajeVuelta;
+        html += "<h3>Vuelta</h3>";
+        if (!vuelta || vuelta.estado === "no_iniciado") {
+            html += "<button class='btn-viaje' onclick='iniciarTramo(\"vuelta\")'>Iniciar viaje de vuelta</button>";
+        } else if (vuelta.estado === "en_curso") {
+            html += "<button class='btn-viaje finalizar' onclick='finalizarTramo(\"vuelta\")'>Finalizar viaje de vuelta</button>";
+        } else {
+            html += "<p>✅ Viaje de vuelta finalizado.</p>";
+        }
+    }
+
+    document.getElementById("contenido").innerHTML = html;
+}
+
+function abrirMaps(lat, lng, direccionCodificada) {
+    if (lat && lng && lat !== "null" && lng !== "null") {
+        window.open("https://www.google.com/maps/dir/?api=1&destination=" + lat + "," + lng, "_blank");
+    } else {
+        window.open("https://www.google.com/maps/dir/?api=1&destination=" + direccionCodificada, "_blank");
+    }
+}
+
+function marcarRecogido(id) {
+    fetch(API + "/reservas/" + id + "/recoger", { method: "POST" }).then(cargar);
+}
+
+function iniciarTramo(tramo) {
+    fetch(API + "/chofer/" + AUTO).then(function(r) { return r.json(); }).then(function(datos) {
+        fetch(API + "/viajes/iniciar", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ auto: AUTO, destino: datos.destino, fechaIda: datos.fechaIda, tramo: tramo })
+        }).then(cargar);
+    });
+}
+
+function finalizarTramo(tramo) {
+    fetch(API + "/chofer/" + AUTO).then(function(r) { return r.json(); }).then(function(datos) {
+        fetch(API + "/viajes/finalizar", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ auto: AUTO, destino: datos.destino, fechaIda: datos.fechaIda, tramo: tramo })
+        }).then(cargar);
+    });
+}
+
+cargar();
+setInterval(cargar, 15000);
+</script>
+</body>
+</html>
