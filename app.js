@@ -125,7 +125,7 @@ function actualizarDisponibilidad() {
         aplicarDisponibilidad([], false);
         return;
     }
-    fetch("http://localhost:3000/disponibilidad?destino=" + encodeURIComponent(destino) + "&fechaIda=" + encodeURIComponent(fecha))
+    fetch("/disponibilidad?destino=" + encodeURIComponent(destino) + "&fechaIda=" + encodeURIComponent(fecha))
         .then(function(res) { return res.json(); })
         .then(function(data) { aplicarDisponibilidad(data.butacasOcupadas || [], !!data.exclusivoOcupado); })
         .catch(function(err) { console.error("No se pudo consultar disponibilidad:", err); });
@@ -142,8 +142,6 @@ checkMaletaAdicional.addEventListener("change", calcularPrecio);
 selectDestino.addEventListener("change", actualizarDisponibilidad);
 
 function mostrarResumen() {
-    // Recalculamos el precio siempre, justo antes de armar el resumen,
-    // para no depender de que se haya disparado algún evento "change" antes.
     calcularPrecio();
 
     const zona = selectZona.options[selectZona.selectedIndex].text;
@@ -186,6 +184,7 @@ function mostrarResumen() {
         fechaVuelta: fechaVuelta.value,
         mascota: checkMascota.checked,
         nombrePasajero: document.getElementById("nombre_pasajero").value,
+        telefonoPasajero: document.getElementById("telefono_pasajero").value,
         direccionOrigen: document.getElementById("direccion_origen").value,
         latOrigen: parseFloat(document.getElementById("lat_origen").value) || null,
         lngOrigen: parseFloat(document.getElementById("lng_origen").value) || null,
@@ -195,7 +194,7 @@ function mostrarResumen() {
         total: total
     };
 
-    fetch("http://localhost:3000/reservas", {
+    fetch("/reservas", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(datosReserva)
@@ -234,7 +233,7 @@ function mostrarResumen() {
                 alert("No se pudo calcular el monto de la seña. Revisá que hayas elegido destino y modalidad de viaje antes de reservar.");
                 return;
             }
-            fetch("http://localhost:3000/crear-pago", {
+            fetch("/crear-pago", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ monto: montoSeña, referencia: resultado.data.id })

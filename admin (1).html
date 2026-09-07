@@ -109,35 +109,39 @@ function cargarReservas() {
 
             const ordenadas = reservas.slice().reverse();
 
-            ordenadas.forEach(function(r) {
-                const fila = document.createElement("tr");
-                fila.innerHTML =
-                    "<td>" + (r.id || "-") + "</td>" +
-                    "<td>" + (r.auto || "-") + "</td>" +
-                    "<td>" + (r.creadoEn || "-") + "</td>" +
-                    "<td>" + (r.zona || "-") + "</td>" +
-                    "<td>" + (r.destino || "-") + "</td>" +
-                    "<td>" + (r.tipoContratacion || "-") + "</td>" +
-                    "<td>" + (r.cantidadButacas ?? "-") + "</td>" +
-                    "<td>" + formatearFecha(r.fechaIda) + "</td>" +
-                    "<td>" + formatearFecha(r.fechaVuelta) + "</td>" +
-                    "<td>" + (r.mascota ? "Sí" : "No") + "</td>" +
-                    "<td>" + (r.total || "-") + "</td>" +
-                    "<td></td>";
+           ordenadas.forEach(function(r) {
+    const fila = document.createElement("tr");
+    fila.innerHTML =
+        "<td>" + (r.id || "-") + "</td>" +
+        "<td>" + (r.auto || "-") + "</td>" +
+        "<td>" + (r.creadoEn || "-") + "</td>" +
+        "<td>" + (r.zona || "-") + "</td>" +
+        "<td>" + (r.destino || "-") + "</td>" +
+        "<td>" + (r.tipoContratacion || "-") + "</td>" +
+        "<td>" + (r.cantidadButacas ?? "-") + "</td>" +
+        "<td>" + formatearFecha(r.fechaIda) + "</td>" +
+        "<td>" + formatearFecha(r.fechaVuelta) + "</td>" +
+        "<td>" + (r.nombrePasajero || "-") + "</td>" +
+        "<td>" + (r.telefonoPasajero || "-") + "</td>" +
+        "<td>" + (r.mascota ? "Sí" : "No") + "</td>" +
+        "<td>" + (r.total || "-") + "</td>" +
+        "<td></td>";
 
-                const celdaBoton = fila.lastElementChild;
-                if (r.id) {
-                    const boton = document.createElement("button");
-                    boton.textContent = "Cancelar";
-                    boton.className = "cancelar";
-                    boton.addEventListener("click", function() { cancelarReserva(r.id); });
-                    celdaBoton.appendChild(boton);
-                } else {
-                    celdaBoton.textContent = "(sin id)";
-                }
+    const celdaBoton = fila.lastElementChild;
+    if (r.id) {
+        const boton = document.createElement("button");
+        boton.textContent = "Cancelar";
+        boton.className = "cancelar";
+        boton.addEventListener("click", function() {
+            cancelarReserva(r.id);
+        });
+        celdaBoton.appendChild(boton);
+    } else {
+        celdaBoton.textContent = "(sin id)";
+    }
 
-                cuerpo.appendChild(fila);
-            });
+    cuerpo.appendChild(fila);
+});
         })
         .catch(function(err) {
             document.getElementById("estado").textContent = "Error al conectar con el servidor. ¿Está corriendo node index.js?";

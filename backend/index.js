@@ -1,26 +1,31 @@
 const express = require("express");
 const cors = require("cors");
 const fs = require("fs");
+const path = require("path");
 const { DatabaseSync } = require("node:sqlite");
 const { MercadoPagoConfig, Preference } = require("mercadopago");
 
-const client = new MercadoPagoConfig({ accessToken: "TEST-TU-ACCESS-TOKEN-ACA" });
+// ⚠️ REEMPLAZÁ ESTO por tu Access Token real de Mercado Pago (Panel de Developers → Credenciales de prueba)
+const client = new MercadoPagoConfig({ accessToken: "TEST-4465718550479060-071414-224d39bac7451432d6f40311325fee54-73224267" });
 
 const CONFIG_COSTOS = {
-    precioNafta: { caba: 2050, costa: 2200 },
-    precioGNC: { caba: 700, costa: 780 },
+    precioNafta: { caba: 2059, costa: 2300 },
+    precioGNC: { caba: 665, costa: 850 },
     consumoNafta: 9,
     consumoGNC: 11,
     distanciaIdaVuelta: { "costa chica": 620, "costa grande": 850 },
     peajes: { "costa chica": 12000, "costa grande": 18000 }
 };
 
-const COMBUSTIBLE_AUTOS = { 1: "nafta", 2: "nafta", 3: "gnc", 4: "nafta", 5: "gnc", 6: "nafta" };
+const COMBUSTIBLE_AUTOS = { 1: "gnc", 2: "gnc", 3: "gnc", 4: "nafta", 5: "gnc", 6: "nafta" };
 
 const TELEFONO_CHOFERES = {
-    1: "5491100000001", 2: "5491100000002", 3: "5491100000003",
+    1: "5491173680786", 2: "5491100000002", 3: "5491100000003",
     4: "5491100000004", 5: "5491100000005", 6: "5491100000006"
 };
+
+// Reemplazá esto por tu número real de WhatsApp (código de país + número, sin "+" ni espacios)
+const TELEFONO_ADMIN = "5491173680786";
 
 const FRANJA_DESTINO = {
     "San Clemente del Tuyú": "costa chica", "Las toninas": "costa chica", "santa teresita": "costa chica",
@@ -51,7 +56,11 @@ const app = express();
 app.use(express.json());
 app.use(cors());
 
-const db = new DatabaseSync("reservas.db");
+// Sirve el frontend (index.html, app.js, chofer.html, panel.html, estilo.css, imagenes/)
+// que está un nivel arriba de este archivo, en la raíz del proyecto.
+app.use(express.static(path.join(__dirname, "..")));
+
+const db = new DatabaseSync(path.join(__dirname, "reservas.db"));
 
 db.exec(`
     CREATE TABLE IF NOT EXISTS reservas (
@@ -71,7 +80,7 @@ db.exec(`
 `);
 
 const columnasNuevas = [
-    "nombrePasajero TEXT", "direccionOrigen TEXT", "latOrigen REAL", "lngOrigen REAL",
+    "nombrePasajero TEXT", "telefonoPasajero TEXT", "direccionOrigen TEXT", "latOrigen REAL", "lngOrigen REAL",
     "direccionDestino TEXT", "latDestino REAL", "lngDestino REAL",
     "estadoRecogida TEXT DEFAULT 'pendiente'", "horaRecogida TEXT"
 ];
@@ -105,7 +114,7 @@ function migrarDesdeJSON() {
     const cantidadActual = db.prepare("SELECT COUNT(*) AS c FROM reservas").get().c;
     if (cantidadActual > 0) return;
     let reservasViejas = [];
-    try { reservasViejas = JSON.parse(fs.readFileSync("reservas.json", "utf8")); } catch (e) { return; }
+    try { reservasViejas = JSON.parse(fs.readFileSync(path.join(__dirname, "reservas.json"), "utf8")); } catch (e) { return; }
     if (reservasViejas.length === 0) return;
     const insertar = db.prepare(`
         INSERT INTO reservas (id, creadoEn, auto, zona, destino, tipoContratacion, cantidadButacas, butacasSeleccionadas, fechaIda, fechaVuelta, mascota, total)
@@ -125,8 +134,21 @@ migrarDesdeJSON();
 
 const CANTIDAD_AUTOS = 6;
 
+// Un auto solo puede hacer UN destino por día. Si ya tiene reservas para
+// otro destino en esa fecha, queda bloqueado, aunque técnicamente le
+// queden butacas libres para ESTE destino.
 function calcularEstadoAuto(auto, destino, fechaIda) {
-    const filas = db.prepare(`SELECT tipoContratacion, butacasSeleccionadas FROM reservas WHERE destino = ? AND fechaIda = ? AND auto = ?`).all(destino, fechaIda, auto);
+    const filas = db.prepare(`SELECT destino, tipoContratacion, butacasSeleccionadas FROM reservas WHERE fechaIda = ? AND auto = ?`).all(fechaIda, auto);
+
+    if (filas.length === 0) {
+        return { butacasOcupadas: [], exclusivoOcupado: false, autoComprometidoOtroDestino: false };
+    }
+
+    const comprometidoOtroDestino = filas.some(function(f) { return f.destino !== destino; });
+    if (comprometidoOtroDestino) {
+        return { butacasOcupadas: [], exclusivoOcupado: true, autoComprometidoOtroDestino: true };
+    }
+
     let butacasOcupadas = [];
     let exclusivoOcupado = false;
     filas.forEach(function(r) {
@@ -134,7 +156,7 @@ function calcularEstadoAuto(auto, destino, fechaIda) {
         else if (r.tipoContratacion === "butaca") butacasOcupadas = butacasOcupadas.concat(JSON.parse(r.butacasSeleccionadas || "[]"));
     });
     butacasOcupadas = [...new Set(butacasOcupadas)];
-    return { butacasOcupadas, exclusivoOcupado };
+    return { butacasOcupadas, exclusivoOcupado, autoComprometidoOtroDestino: false };
 }
 
 function calcularDisponibilidad(destino, fechaIda) {
@@ -174,6 +196,10 @@ app.get("/", function(req, res) {
     res.send("Servidor de Puerta Costa funcionando");
 });
 
+app.get("/config", function(req, res) {
+    res.send({ telefonoAdmin: TELEFONO_ADMIN, telefonosChoferes: TELEFONO_CHOFERES });
+});
+
 app.get("/disponibilidad", function(req, res) {
     const { destino, fechaIda } = req.query;
     if (!destino || !fechaIda) return res.status(400).send({ error: "Se requieren destino y fechaIda" });
@@ -205,7 +231,7 @@ app.get("/flota", function(req, res) {
                 return {
                     id: r.id, creadoEn: r.creadoEn, zona: r.zona, tipoContratacion: r.tipoContratacion,
                     butacasSeleccionadas: JSON.parse(r.butacasSeleccionadas || "[]"), fechaIda: r.fechaIda, fechaVuelta: r.fechaVuelta,
-                    mascota: !!r.mascota, total: r.total, nombrePasajero: r.nombrePasajero,
+                    mascota: !!r.mascota, total: r.total, nombrePasajero: r.nombrePasajero, telefonoPasajero: r.telefonoPasajero,
                     direccionOrigen: r.direccionOrigen, latOrigen: r.latOrigen, lngOrigen: r.lngOrigen,
                     direccionDestino: r.direccionDestino, estadoRecogida: r.estadoRecogida, horaRecogida: r.horaRecogida
                 };
@@ -220,7 +246,7 @@ app.get("/chofer/:auto", function(req, res) {
     const reservasDelAuto = db.prepare(`SELECT * FROM reservas WHERE auto = ? ORDER BY id ASC`).all(auto);
 
     if (reservasDelAuto.length === 0) {
-        return res.send({ auto, destino: null, reservas: [], viajeIda: null, viajeVuelta: null });
+        return res.send({ auto, destino: null, fechaIda: null, fechaVuelta: null, reservas: [], viajeIda: null, viajeVuelta: null });
     }
 
     const destino = reservasDelAuto[0].destino;
@@ -235,7 +261,8 @@ app.get("/chofer/:auto", function(req, res) {
         reservas: reservasDelAuto.map(function(r) {
             return {
                 id: r.id, tipoContratacion: r.tipoContratacion, butacasSeleccionadas: JSON.parse(r.butacasSeleccionadas || "[]"),
-                nombrePasajero: r.nombrePasajero || "Pasajero", direccionOrigen: r.direccionOrigen, direccionDestino: r.direccionDestino,
+                nombrePasajero: r.nombrePasajero || "Pasajero", telefonoPasajero: r.telefonoPasajero || null,
+                direccionOrigen: r.direccionOrigen, direccionDestino: r.direccionDestino,
                 latOrigen: r.latOrigen, lngOrigen: r.lngOrigen, latDestino: r.latDestino, lngDestino: r.lngDestino,
                 mascota: !!r.mascota, estadoRecogida: r.estadoRecogida || "pendiente"
             };
@@ -288,7 +315,7 @@ app.get("/ubicaciones", function(req, res) {
 });
 
 app.post("/reservas", function(req, res) {
-    const { destino, zona, tipoContratacion, fechaIda, fechaVuelta, butacasSeleccionadas, cantidadButacas, mascota, total, nombrePasajero, direccionOrigen, latOrigen, lngOrigen, direccionDestino, latDestino, lngDestino } = req.body;
+    const { destino, zona, tipoContratacion, fechaIda, fechaVuelta, butacasSeleccionadas, cantidadButacas, mascota, total, nombrePasajero, telefonoPasajero, direccionOrigen, latOrigen, lngOrigen, direccionDestino, latDestino, lngDestino } = req.body;
 
     if (!destino || destino === "destino" || !zona || zona === "origen" || !tipoContratacion) {
         return res.status(400).send({ error: "Faltan datos obligatorios: destino, zona y tipo de contratación son requeridos." });
@@ -308,13 +335,13 @@ app.post("/reservas", function(req, res) {
     const fechaLegible = new Date().toLocaleString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
     db.prepare(`
-        INSERT INTO reservas (id, creadoEn, auto, zona, destino, tipoContratacion, cantidadButacas, butacasSeleccionadas, fechaIda, fechaVuelta, mascota, total, nombrePasajero, direccionOrigen, latOrigen, lngOrigen, direccionDestino, latDestino, lngDestino)
-        VALUES ($id, $creadoEn, $auto, $zona, $destino, $tipoContratacion, $cantidadButacas, $butacasSeleccionadas, $fechaIda, $fechaVuelta, $mascota, $total, $nombrePasajero, $direccionOrigen, $latOrigen, $lngOrigen, $direccionDestino, $latDestino, $lngDestino)
+        INSERT INTO reservas (id, creadoEn, auto, zona, destino, tipoContratacion, cantidadButacas, butacasSeleccionadas, fechaIda, fechaVuelta, mascota, total, nombrePasajero, telefonoPasajero, direccionOrigen, latOrigen, lngOrigen, direccionDestino, latDestino, lngDestino)
+        VALUES ($id, $creadoEn, $auto, $zona, $destino, $tipoContratacion, $cantidadButacas, $butacasSeleccionadas, $fechaIda, $fechaVuelta, $mascota, $total, $nombrePasajero, $telefonoPasajero, $direccionOrigen, $latOrigen, $lngOrigen, $direccionDestino, $latDestino, $lngDestino)
     `).run({
         $id: id, $creadoEn: fechaLegible, $auto: autoAsignado, $zona: zona, $destino: destino, $tipoContratacion: tipoContratacion,
         $cantidadButacas: cantidadButacas || 0, $butacasSeleccionadas: JSON.stringify(seleccion), $fechaIda: fechaIda || null,
         $fechaVuelta: fechaVuelta || null, $mascota: mascota ? 1 : 0, $total: total || null,
-        $nombrePasajero: nombrePasajero || null, $direccionOrigen: direccionOrigen || null,
+        $nombrePasajero: nombrePasajero || null, $telefonoPasajero: telefonoPasajero || null, $direccionOrigen: direccionOrigen || null,
         $latOrigen: latOrigen || null, $lngOrigen: lngOrigen || null, $direccionDestino: direccionDestino || null,
         $latDestino: latDestino || null, $lngDestino: lngDestino || null
     });
@@ -330,7 +357,8 @@ app.get("/reservas", function(req, res) {
             id: r.id, creadoEn: r.creadoEn, auto: r.auto, zona: r.zona, destino: r.destino, tipoContratacion: r.tipoContratacion,
             cantidadButacas: r.cantidadButacas, butacasSeleccionadas: JSON.parse(r.butacasSeleccionadas || "[]"),
             fechaIda: r.fechaIda, fechaVuelta: r.fechaVuelta, mascota: !!r.mascota, total: r.total,
-            nombrePasajero: r.nombrePasajero, direccionOrigen: r.direccionOrigen, direccionDestino: r.direccionDestino
+            nombrePasajero: r.nombrePasajero, telefonoPasajero: r.telefonoPasajero,
+            direccionOrigen: r.direccionOrigen, direccionDestino: r.direccionDestino
         };
     }));
 });
@@ -364,10 +392,11 @@ app.post("/crear-pago", async function(req, res) {
         res.send({ init_point: resultado.init_point, sandbox_init_point: resultado.sandbox_init_point });
     } catch (error) {
         console.error("Error creando preferencia de pago:", error);
-        res.status(500).send({ error: "No se pudo generar el link de pago" });
+        res.status(500).send({ error: error.message || "No se pudo generar el link de pago" });
     }
 });
 
-app.listen(3000, function() {
-    console.log("Servidor escuchando en el puerto 3000");
+const PUERTO = process.env.PORT || 3000;
+app.listen(PUERTO, function() {
+    console.log("Servidor escuchando en el puerto " + PUERTO);
 });

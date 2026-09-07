@@ -14,7 +14,7 @@
     .btn-maps { background: #4285F4; color: #fff; }
     .btn-recoger { background: #4fa8a3; color: #fff; }
     .btn-viaje { background: #333; color: #fff; padding: 14px; width: 100%; font-size: 16px; margin-bottom: 15px; }
-    .btn-viaje.finalizar { background: #e74c3c; }
+    .btn-viaje.llegada { background: #2e8b57; }
     #sin-viaje { text-align: center; color: #999; padding: 40px; }
 </style>
 </head>
@@ -26,9 +26,13 @@
 <script>
 const params = new URLSearchParams(window.location.search);
 const AUTO = params.get("auto");
-const API = "http://localhost:3000";
+const API = ""; // rutas relativas: funciona igual en local y en la nube
 
+let CONFIG = { telefonoAdmin: null };
+let ultimosDatos = null;
 let intervaloUbicacion = null;
+
+fetch(API + "/config").then(function(r) { return r.json(); }).then(function(data) { CONFIG = data; });
 
 function enviarUbicacion() {
     if (!navigator.geolocation) return;
@@ -58,7 +62,10 @@ function cargar() {
         document.getElementById("contenido").innerHTML = "<p id='sin-viaje'>Abrí este link con ?auto=NUMERO (ej: chofer.html?auto=1)</p>";
         return;
     }
-    fetch(API + "/chofer/" + AUTO).then(function(r) { return r.json(); }).then(renderizar);
+    fetch(API + "/chofer/" + AUTO).then(function(r) { return r.json(); }).then(function(datos) {
+        ultimosDatos = datos;
+        renderizar(datos);
+    });
 }
 
 function renderizar(datos) {
@@ -76,7 +83,7 @@ function renderizar(datos) {
     if (!ida || ida.estado === "no_iniciado") {
         html += "<button class='btn-viaje' onclick='iniciarTramo(\"ida\")'>Iniciar viaje de ida</button>";
     } else if (ida.estado === "en_curso") {
-        html += "<button class='btn-viaje finalizar' onclick='finalizarTramo(\"ida\")'>Finalizar viaje de ida</button>";
+        html += "<button class='btn-viaje llegada' onclick='marcarLlegada(\"ida\")'>Marcar llegada y avisar</button>";
     } else {
         html += "<p>✅ Viaje de ida finalizado.</p>";
     }
@@ -91,10 +98,10 @@ function renderizar(datos) {
         if (r.direccionDestino) html += "<br>Llevar a: " + r.direccionDestino;
         html += "<br>";
         if (r.direccionOrigen) {
-            html += "<button class='btn-maps' onclick='abrirMaps(" + r.latOrigen + "," + r.lngOrigen + ", \"" + encodeURIComponent(r.direccionOrigen) + "\")'>Ir a buscar (Maps)</button>";
+            html += "<button class='btn-maps' onclick='abrirMaps(" + (r.latOrigen != null ? r.latOrigen : "null") + "," + (r.lngOrigen != null ? r.lngOrigen : "null") + ", \"" + encodeURIComponent(r.direccionOrigen) + "\")'>Ir a buscar (Maps)</button>";
         }
         if (r.direccionDestino) {
-            html += "<button class='btn-maps' onclick='abrirMaps(" + r.latDestino + "," + r.lngDestino + ", \"" + encodeURIComponent(r.direccionDestino) + "\")'>Ir al destino (Maps)</button>";
+            html += "<button class='btn-maps' onclick='abrirMaps(" + (r.latDestino != null ? r.latDestino : "null") + "," + (r.lngDestino != null ? r.lngDestino : "null") + ", \"" + encodeURIComponent(r.direccionDestino) + "\")'>Ir al destino (Maps)</button>";
         }
         if (r.estadoRecogida !== "recogido") {
             html += "<button class='btn-recoger' onclick='marcarRecogido(" + r.id + ")'>Marcar recogido</button>";
@@ -108,7 +115,7 @@ function renderizar(datos) {
         if (!vuelta || vuelta.estado === "no_iniciado") {
             html += "<button class='btn-viaje' onclick='iniciarTramo(\"vuelta\")'>Iniciar viaje de vuelta</button>";
         } else if (vuelta.estado === "en_curso") {
-            html += "<button class='btn-viaje finalizar' onclick='finalizarTramo(\"vuelta\")'>Finalizar viaje de vuelta</button>";
+            html += "<button class='btn-viaje llegada' onclick='marcarLlegada(\"vuelta\")'>Marcar llegada y avisar</button>";
         } else {
             html += "<p>✅ Viaje de vuelta finalizado.</p>";
         }
@@ -130,21 +137,35 @@ function marcarRecogido(id) {
 }
 
 function iniciarTramo(tramo) {
-    fetch(API + "/chofer/" + AUTO).then(function(r) { return r.json(); }).then(function(datos) {
-        fetch(API + "/viajes/iniciar", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ auto: AUTO, destino: datos.destino, fechaIda: datos.fechaIda, tramo: tramo })
-        }).then(cargar);
-    });
+    if (!ultimosDatos) return;
+    fetch(API + "/viajes/iniciar", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ auto: AUTO, destino: ultimosDatos.destino, fechaIda: ultimosDatos.fechaIda, tramo: tramo })
+    }).then(cargar);
 }
 
-function finalizarTramo(tramo) {
-    fetch(API + "/chofer/" + AUTO).then(function(r) { return r.json(); }).then(function(datos) {
-        fetch(API + "/viajes/finalizar", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ auto: AUTO, destino: datos.destino, fechaIda: datos.fechaIda, tramo: tramo })
-        }).then(cargar);
+// Un solo click: marca la llegada Y abre WhatsApp para vos y para cada
+// pasajero que dejó su teléfono. Se arman los links ANTES del fetch para
+// que el navegador no bloquee las ventanas (necesitan el gesto del click).
+function marcarLlegada(tramo) {
+    if (!ultimosDatos) return;
+
+    if (CONFIG.telefonoAdmin) {
+        const msgAdmin = "Auto " + AUTO + " llegó a destino (" + ultimosDatos.destino + "), tramo: " + tramo + ".";
+        window.open("https://wa.me/" + CONFIG.telefonoAdmin + "?text=" + encodeURIComponent(msgAdmin), "_blank");
+    }
+
+    ultimosDatos.reservas.forEach(function(r) {
+        if (r.telefonoPasajero) {
+            const msgPasajero = "Hola " + r.nombrePasajero + "! Llegamos a destino. Gracias por viajar con Puerta Costa.";
+            window.open("https://wa.me/" + r.telefonoPasajero + "?text=" + encodeURIComponent(msgPasajero), "_blank");
+        }
     });
+
+    fetch(API + "/viajes/finalizar", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ auto: AUTO, destino: ultimosDatos.destino, fechaIda: ultimosDatos.fechaIda, tramo: tramo })
+    }).then(cargar);
 }
 
 cargar();
