@@ -15,6 +15,14 @@ on:
       - "*.html"
       - "*.css"
       - ".github/workflows/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: puerta-costa-pr-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
