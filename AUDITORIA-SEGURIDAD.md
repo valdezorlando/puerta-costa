@@ -145,3 +145,40 @@ No se ha integrado ningún motor de rutas ni se han enviado coordenadas a tercer
 - GitHub: rama `security/audit-hardening` adelantada respecto de `main`, sin commits faltantes de `main`. No se modificó `main`.
 - No se cambió el punto de entrada `backend/index.js`: continúa SQLite. El servidor PostgreSQL es candidato y todavía no se desplegó ni se conectó por HTTP a Neon.
 - Pendientes de aprobación/configuración humana: proveedor de rutas y transmisión de coordenadas; umbral de desvío para consentimiento; tabla tarifaria definitiva; secreto de conexión de prueba para pruebas HTTP integrales; después, entorno de staging y aprobación de publicación.
+
+
+## Reauditoría técnica — 23/12/2026 (verificación directa)
+
+### Estado verificado de ramas y datos
+- Comparación GitHub: `security/audit-hardening` está 169 commits por delante de `main`, 0 por detrás. La cifra anterior de 11 commits quedó obsoleta; no se integró nada en `main`.
+- Neon proyecto `rough-leaf-64760282`: rama `migration-test` en estado ready; se verificaron las migraciones 001–014 (14 versiones) y 15 tablas públicas.
+- Recuento directo al auditar: 0 filas en `reservas`, `usuarios`, `sesiones`, `pagos`, `comprobantes` y `resenas`. No hay usuarios administrativos ni sesiones creadas.
+- Neon `main` no tiene `schema_migrations`; no se aplicaron las migraciones a la rama principal.
+- El espacio de trabajo Render conectado no devuelve servicios visibles. No existe evidencia de staging o producción desplegados desde esta conexión.
+
+### Hallazgos que impiden publicar
+1. `backend/index.js` sigue siendo el punto de entrada SQLite; `backend/package.json` declara `main: index.js` y no declara un script `start`. Existe `start:postgres`, pero no se ha validado como comando de servicio ni conectado por HTTP a Neon.
+2. La API PostgreSQL candidata tiene código de autenticación, reservas, paneles, pagos y reseñas, pero las pruebas existentes son unitarias/de dominio y rutas simuladas. Falta prueba integral contra `migration-test` con credenciales de entorno, sin datos reales.
+3. El bootstrap de administrador no se ejecutó; no hay cuentas reales. Debe realizarse una sola vez en un entorno controlado, con token temporal y contraseña fuerte.
+4. El motor de rutas está implementado como adaptador opcional; sin `ORS_API_KEY` falla de forma cerrada. No se enviaron coordenadas a un proveedor externo. Sigue pendiente autorización expresa del titular para el proveedor y la transmisión de coordenadas, además del umbral comercial definitivo.
+5. No hay tabla tarifaria definitiva cargada ni reglas comerciales verificadas para todos los recorridos.
+6. La rama de trabajo tiene un volumen considerable de cambios (169 commits sobre main); requiere revisión de diferencias y pruebas antes de cualquier integración.
+
+### Verificaciones positivas
+- `server-postgres.js` utiliza sesiones opacas almacenadas como hash, roles, hash de contraseña scrypt, token CSRF, comprobación de origen, cookies HttpOnly/SameSite y límites básicos de solicitudes.
+- Los endpoints administrativos y de chofer inspeccionados exigen sesión y rol; las mutaciones administrativas/chofer requieren CSRF.
+- La reserva pública normaliza los datos y no persiste el total enviado por el navegador; se crea como solicitud sin confirmar.
+- Transferencia manual conserva el alias `envara2027`, seña del 20%, comprobante privado en PostgreSQL y aprobación humana. Mercado Pago continúa deshabilitado.
+- Las reseñas públicas sólo consultan las publicadas; la moderación y respuesta administrativa requieren rol admin y CSRF.
+- El cálculo de desvío no inventa minutos: requiere proveedor configurado y, ante error, deja la reserva en revisión manual.
+- El workflow de GitHub instala dependencias desde lockfile, comprueba sintaxis y ejecuta pruebas unitarias; debe revisarse su última ejecución antes de considerar aceptado el candidato.
+
+### Próxima secuencia segura
+1. Mantener intactas GitHub `main` y Neon `main`.
+2. Obtener resultado vigente del workflow CI y ampliar pruebas HTTP/API con base de prueba.
+3. Corregir hallazgos detectados por las pruebas; validar login, CSRF, roles, reserva, asignaciones ida/vuelta, conflictos concurrentes, pago, comprobante, aprobación y moderación de reseñas.
+4. Revisar CORS, cabeceras y configuración del servicio en un staging aislado; configurar secretos sólo en el entorno de staging.
+5. Recién después solicitar aprobación para proveedor de rutas/coordenadas, acordar umbral y tarifas, crear staging y presentar plan de publicación.
+6. La rotación/revocación de la credencial anterior de Mercado Pago queda para el final, antes de habilitar pagos o publicar producción.
+
+Esta reauditoría es estática y de lectura directa de GitHub/Neon; no constituye prueba de penetración ni certificación de seguridad.
