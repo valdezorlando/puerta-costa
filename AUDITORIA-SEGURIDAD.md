@@ -48,8 +48,7 @@ Alcance: revisión estática de `backend/index.js`, `app.js`, `index.html` y `ch
 
 ## Orden de corrección obligatorio
 
-1. Revocar/rotar la credencial de Mercado Pago expuesta.
-2. Diseñar autenticación real con sesiones seguras y roles separados (administrador y chofer); no usar secretos incrustados en HTML.
+1. Diseñar autenticación real con sesiones seguras y roles separados (administrador y chofer); no usar secretos incrustados en HTML.
 3. Proteger todas las rutas administrativas, de chofer y de datos personales. Eliminar listados públicos.
 4. Rehacer reservas con validación estricta del servidor y transacciones para disponibilidad/asignación.
 5. Separar estado de reserva y estado de pago; transferencia y comprobante quedan pendientes hasta revisión humana.
@@ -57,6 +56,41 @@ Alcance: revisión estática de `backend/index.js`, `app.js`, `index.html` y `ch
 7. Migrar a base persistente y probar restauración de copias de seguridad.
 8. Añadir pruebas automatizadas de autorización, privacidad, reservas simultáneas y pagos.
 9. Recién después, integrar el Asistente Puerta Costa y evaluar WhatsApp Business.
+10. Como última etapa, antes de habilitar pagos o publicar producción, revocar y rotar la credencial anterior de Mercado Pago y configurar el medio de pago aprobado.
 
 ## Regla de publicación
 No desplegar, cambiar DNS ni conectar el asistente a datos reales hasta resolver los hallazgos críticos y superar las pruebas de aceptación con datos ficticios.
+
+
+## Evaluación para reemplazar el sistema de reservas (22/12/2026)
+
+Se confirma que el backend SQLite actual debe ser sustituido por el backend PostgreSQL nuevo, no parcheado para producción. La revisión de la rama `security/audit-hardening` encontró:
+
+- `backend/index.js` sigue inicializando `node:sqlite` y creando `backend/reservas.db`; todavía no usa Neon PostgreSQL.
+- `backend/package.json` y `backend/package-lock.json` no incluyen `pg`; no se debe cambiar el backend a PostgreSQL dejando ambos manifiestos desincronizados.
+- Las rutas de lectura de reservas, flota, viajes, ubicaciones y datos de chofer siguen expuestas sin autenticación.
+- La asignación SQLite impone un destino único por vehículo y fecha; contradice el modelo nuevo de viajes con múltiples paradas y destinos.
+- El precio enviado por el navegador se guarda como importe de reserva; el nuevo backend debe calcularlo/validarlo del lado servidor antes de persistir.
+- El panel del chofer aún usa `?auto=N` como identidad y los paneles tienen llamadas a `localhost:3000`; ambos deben migrarse a sesión y API relativa.
+- La interfaz actual confirma la reserva inmediatamente al guardar, sin distinguir solicitud recibida, asignación pendiente, reserva confirmada y pago aprobado.
+
+### Componentes que se conservan como referencia funcional
+
+- Formulario público: origen, destino, fechas, ida/vuelta, modalidad compartida/exclusiva, butacas, mascota, equipaje y datos de contacto.
+- Mapa para indicar direcciones de recogida y destino.
+- Panel administrativo: reservas, flota y mapa de ubicación en vivo, sujeto a autenticación.
+- Panel del chofer: itinerario, navegación, recogidas, inicio/finalización y ubicación, limitado al vehículo asignado.
+- Avisos de WhatsApp como acción iniciada por el operador; no se automatizan mensajes masivos sin consentimiento.
+
+### Reglas del reemplazo
+
+- Toda la implementación nueva permanece en `security/audit-hardening` y Neon `migration-test`; `main` de GitHub y Neon permanece intacta.
+- No importar reservas SQLite ficticias ni borrar los archivos SQLite/respaldo durante la transición.
+- Un vehículo puede llevar pasajeros a distintos destinos en una misma salida, con paradas ordenadas y conflictos de butacas controlados en PostgreSQL.
+- Un recorrido extendido exige aviso claro y aceptación expresa. Si el pasajero no acepta, se ofrece una salida directa alternativa y se espera su confirmación.
+- La transferencia manual con comprobante y aprobación humana queda como primer flujo de cobro. Mercado Pago permanece deshabilitado hasta la etapa final.
+- No modificar Render, DNS ni publicar hasta completar backend, autenticación, paneles, reseñas y pruebas.
+
+### Bloqueo técnico identificado
+
+El entorno de trabajo no pudo consultar el registro npm durante esta revisión. Por eso no se debe inventar ni editar manualmente el lockfile de `pg`. La sustitución del backend debe continuar cuando se pueda generar y verificar el lockfile con el gestor de paquetes; mientras tanto, no se cambia el punto de entrada de producción ni se deja una instalación inconsistente.
