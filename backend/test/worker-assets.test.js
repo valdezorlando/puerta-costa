@@ -62,4 +62,28 @@ test("Worker assets remain behind Basic Auth, keep private headers, and exclude 
   const privateText = await fetch(base + "/imagenes/about.txt", { headers });
   assert.equal(privateText.status, 404);
   assert.deepEqual(requested, ["/admin.html", "/opinar.html"]);
+
+  const sameOriginPreflight = await fetch(base + "/auth/login", {
+    method: "OPTIONS",
+    headers: {
+      ...headers,
+      Origin: base,
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "content-type"
+    }
+  });
+  assert.equal(sameOriginPreflight.status, 204);
+  assert.equal(sameOriginPreflight.headers.get("access-control-allow-origin"), base);
+
+  const foreignPreflight = await fetch(base + "/auth/login", {
+    method: "OPTIONS",
+    headers: {
+      ...headers,
+      Origin: "https://attacker.example",
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "content-type"
+    }
+  });
+  assert.equal(foreignPreflight.status, 403);
+  assert.equal(foreignPreflight.headers.get("access-control-allow-origin"), null);
 });
