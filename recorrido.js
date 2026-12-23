@@ -8,6 +8,7 @@
   const accept = document.getElementById("aceptar");
   const reject = document.getElementById("rechazar");
   const token = new URLSearchParams(window.location.search).get("token");
+  if (token) window.history.replaceState({}, document.title, window.location.pathname);
 
   if (!token || token.length < 32 || token.length > 128) {
     status.textContent = "El enlace no es válido. Solicitá uno nuevo a Puerta Costa.";
