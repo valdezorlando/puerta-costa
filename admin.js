@@ -17,7 +17,8 @@ async function loadPanel() {
   if (me.user.rol !== "admin") throw new Error("Esta cuenta no tiene permisos de administrador");
   csrfToken = (await api("/auth/csrf")).csrfToken;
   $("login").hidden = true; $("panel").hidden = false; $("salir").hidden = false;
-  await Promise.all([loadReservations(), loadReviews(), loadFleet()]);
+  await loadFleet();
+  await Promise.all([loadReservations(), loadReviews()]);
 }
 async function loadReservations() {
   const rows = await api("/admin/reservas");
@@ -59,14 +60,36 @@ async function loadReviews() {
 }
 async function loadFleet() {
   const rows=await api("/admin/flota");
+  window.fleetTrips=rows;
   const root=$("flota"); root.replaceChildren();
   if (!rows.length) { root.textContent="Todavía no hay salidas programadas."; return; }
   for (const trip of rows) {
+    const card=document.createElement("article");
+    card.style.cssText="border:1px solid #e1e8e7;border-radius:8px;padding:12px;margin:8px 0";
     const p=document.createElement("p");
-    p.textContent="Auto "+trip.auto+" · "+trip.fechaIda+" · "+trip.tramo+" · "+trip.estado+" · "+trip.pasajeros+" pasajeros";
-    root.appendChild(p);
+    p.textContent="Salida #"+trip.viajeId+" · Auto "+trip.auto+" · "+trip.fechaIda+" · "+trip.tramo+" · "+trip.estado+" · "+trip.pasajeros+" pasajeros";
+    card.appendChild(p);
+    const stops=document.createElement("p");
+    stops.textContent="Paradas: "+(trip.paradas||[]).map(stop=>stop.orden+". "+stop.localidad).join(" → ");
+    card.appendChild(stops);root.appendChild(card);
   }
 }
+
 $("form-login").addEventListener("submit",async(event)=>{event.preventDefault();$("login-msg").textContent="Ingresando…";try{const result=await api("/auth/login",{method:"POST",body:JSON.stringify({username:$("usuario").value,password:$("clave").value})});csrfToken=result.csrfToken;await loadPanel();$("clave").value="";}catch(e){$("login-msg").textContent=e.message;}});
 $("salir").addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST",body:"{}"});}catch(_){}csrfToken=null;window.location.reload();});
 loadPanel().catch((error)=>{if(!String(error.message).includes("Iniciá sesión"))status(error.message,"error");});
+
+$("form-salida").addEventListener("submit",async(event)=>{
+ event.preventDefault();
+ const lines=$("paradas-salida").value.split("\n").map(line=>line.trim()).filter(Boolean);
+ const paradas=lines.map((line,index)=>{
+  const parts=line.split("|").map(value=>value.trim());
+  return {orden:index+1,localidad:parts[0],direccion:parts[1]||null,lat:parts[2]?Number(parts[2]):null,lng:parts[3]?Number(parts[3]):null};
+ });
+ if(!paradas.length){status("Agregá al menos una parada.","error");return;}
+ try{
+  const trip=await api("/admin/viajes",{method:"POST",body:JSON.stringify({auto:Number($("auto-salida").value),fechaIda:$("fecha-salida").value,tramo:$("tramo-salida").value,destino:$("destino-salida").value})});
+  await api("/admin/viajes/"+trip.id+"/paradas",{method:"POST",body:JSON.stringify({paradas})});
+  $("form-salida").reset();await loadFleet();status("Salida y paradas guardadas. Todavía falta asignar pasajeros y confirmar cada reserva.","success");
+ }catch(error){status(error.message,"error");}
+});
