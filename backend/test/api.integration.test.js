@@ -116,7 +116,7 @@ if (!process.env.DATABASE_URL) {
       const booking = await request("/reservas", {
         method: "POST",
         body: { destino: "Pinamar", zona: "Constitución", tipoContratacion: "butaca",
-          cantidadButacas: 1, butacasSeleccionadas: ["ci-seat-1"], fechaIda: tripDate,
+          cantidadButacas: 1, butacasSeleccionadas: ["asiento-1"], fechaIda: tripDate,
           mascota: false, nombrePasajero: "Pasajero CI", telefonoPasajero: "5491100000000",
           total: 1, extras: { reposera: true } }
       });
@@ -345,7 +345,7 @@ if (!process.env.DATABASE_URL) {
       const roundTripBooking = await request("/reservas", {
         method: "POST",
         body: { destino: "Pinamar", zona: "Constitución", tipoContratacion: "butaca",
-          cantidadButacas: 1, butacasSeleccionadas: ["ci-return-seat"], fechaIda: roundTripDate,
+          cantidadButacas: 1, butacasSeleccionadas: ["asiento-2"], fechaIda: roundTripDate,
           fechaVuelta: returnDate, mascota: false, nombrePasajero: "Pasajero Ida y Vuelta CI",
           telefonoPasajero: "5491100000001" }
       });
@@ -418,8 +418,8 @@ if (!process.env.DATABASE_URL) {
       };
 
       const [parallelA, parallelB] = await Promise.all([
-        createSeatReservation("Pasajero paralelo A", "5491100000011", "Pinamar", "parallel-seat"),
-        createSeatReservation("Pasajero paralelo B", "5491100000012", "Pinamar", "parallel-seat")
+        createSeatReservation("Pasajero paralelo A", "5491100000011", "Pinamar", "asiento-3"),
+        createSeatReservation("Pasajero paralelo B", "5491100000012", "Pinamar", "asiento-3")
       ]);
       const parallelAssignments = await Promise.all([parallelA, parallelB].map((id) =>
         request("/admin/reservas/" + id + "/asignacion", {
@@ -464,7 +464,7 @@ if (!process.env.DATABASE_URL) {
       });
       assert.equal(exclusiveConflict.response.status, 409);
 
-      const secondDestination = await createSeatReservation("Pasajero Villa Gesell CI", "5491100000014", "Villa Gesell", "villa-seat");
+      const secondDestination = await createSeatReservation("Pasajero Villa Gesell CI", "5491100000014", "Villa Gesell", "asiento-delantero");
       const otherStopAssignment = await request("/admin/reservas/" + secondDestination + "/asignacion", {
         method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf),
         body: { viajeId: Number(concurrencyTrip.data.id), paradaId: Number(concurrencyStops.data.paradas[1].id), tramo: "ida" }
@@ -485,7 +485,7 @@ if (!process.env.DATABASE_URL) {
       const cancelBooking = await request("/reservas", {
         method: "POST",
         body: { destino: "Pinamar", zona: "Constitución", tipoContratacion: "butaca",
-          cantidadButacas: 1, butacasSeleccionadas: ["cancel-seat"], fechaIda: cancelDate,
+          cantidadButacas: 1, butacasSeleccionadas: ["asiento-1"], fechaIda: cancelDate,
           mascota: false, nombrePasajero: "Pasajero cancelación CI", telefonoPasajero: "5491100000020" }
       });
       assert.equal(cancelBooking.response.status, 201);
