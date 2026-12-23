@@ -210,45 +210,21 @@ function mostrarResumen() {
             return;
         }
 
-        const montoSeña = Math.round(window.totalNumerico * 0.20);
-
+        const estado = resultado.data.estado || "solicitud";
         let htmlConfirmacion =
-            "<p style='color:#2e8b57;'><strong>¡Reserva confirmada!</strong></p>" +
-            "<p>Número de reserva: <strong>#" + resultado.data.id + "</strong></p>";
+            "<p style='color:#b7791f;'><strong>Recibimos tu solicitud de viaje.</strong></p>" +
+            "<p>Número de solicitud: <strong>#" + resultado.data.id + "</strong></p>" +
+            "<p>Estado: <strong>" + estado + "</strong></p>" +
+            "<p>Esto todavía no confirma el viaje ni reserva una butaca. Puerta Costa debe verificar disponibilidad, recorrido y precio, y luego informarte cómo continuar.</p>" +
+            "<p>Por favor, no realices transferencias ni pagos hasta recibir la confirmación oficial.</p>";
 
-        if (resultado.data.auto) {
+        if (estado === "confirmada" && resultado.data.auto) {
             htmlConfirmacion += "<p>Vehículo asignado: Auto " + resultado.data.auto + "</p>";
         }
 
-        htmlConfirmacion += "<p>Guardá tu número de reserva para cualquier consulta.</p>";
-        htmlConfirmacion += "<p>Seña a pagar (20%): $" + montoSeña.toLocaleString("es-AR") + "</p>";
-        htmlConfirmacion += "<button id='btn-pagar' style='background:#009ee3;color:#fff;border:none;padding:12px 20px;border-radius:6px;cursor:pointer;font-size:15px;margin-top:10px;'>Pagar seña con Mercado Pago</button>";
-
+        htmlConfirmacion += "<p>Guardá tu número de solicitud para cualquier consulta.</p>";
         confirmacionDiv.innerHTML = htmlConfirmacion;
         console.log("Respuesta del servidor:", resultado.data.mensaje);
-        actualizarDisponibilidad();
-
-        document.getElementById("btn-pagar").addEventListener("click", function() {
-            if (!montoSeña || montoSeña <= 0) {
-                alert("No se pudo calcular el monto de la seña. Revisá que hayas elegido destino y modalidad de viaje antes de reservar.");
-                return;
-            }
-            fetch("/crear-pago", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ monto: montoSeña, referencia: resultado.data.id })
-            })
-            .then(function(r) { return r.json().then(function(data) { return { ok: r.ok, data: data }; }); })
-            .then(function(res) {
-                const link = res.data.sandbox_init_point || res.data.init_point;
-                if (!res.ok || !link) {
-                    alert("No se pudo generar el link de pago: " + (res.data.error || "error desconocido en el servidor."));
-                    return;
-                }
-                window.location.href = link;
-            })
-            .catch(function() { alert("No se pudo conectar con el servidor para generar el link de pago."); });
-        });
     })
     .catch(function(err) {
         const confirmacionDiv = document.getElementById("confirmacion-servidor");
