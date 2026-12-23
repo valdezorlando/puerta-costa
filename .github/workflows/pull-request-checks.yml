@@ -147,8 +147,12 @@ jobs:
           echo "Authenticated admin status: $ADMIN_STATUS"
           test "$ADMIN_STATUS" = "200"
           grep -qi "Puerta Costa" /tmp/puerta-costa-admin.html
-          curl -fsSI -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/opinar.html | tr -d '\r' | grep -qi 'cache-control: private, no-store'
-          curl -fsSI -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/opinar.html | tr -d '\r' | grep -qi 'referrer-policy: no-referrer'
+          OPINAR_STATUS=$(curl -sS -D /tmp/puerta-costa-opinar.headers -o /dev/null -w '%{http_code}' -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/opinar.html)
+          echo "Opinar page status: $OPINAR_STATUS"
+          cat /tmp/puerta-costa-opinar.headers
+          test "$OPINAR_STATUS" = "200"
+          tr -d '\r' < /tmp/puerta-costa-opinar.headers | grep -qi 'cache-control: private, no-store'
+          tr -d '\r' < /tmp/puerta-costa-opinar.headers | grep -qi 'referrer-policy: no-referrer'
           REVIEWS=$(curl -fsS -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/resenas)
           test "$REVIEWS" = "[]"
           BOOTSTRAP_STATUS=$(curl -sS -o /tmp/puerta-costa-bootstrap.json -w '%{http_code}' -u "$BASIC_USER:$BASIC_PASSWORD" -H "Content-Type: application/json" -H "X-Bootstrap-Token: $BOOTSTRAP_TOKEN" -d "{\"username\":\"ci-admin\",\"password\":\"$BOOTSTRAP_PASSWORD\"}" http://127.0.0.1:8787/auth/bootstrap)
