@@ -92,7 +92,7 @@ function calcularPrecio() {
     if (checkMaletaAdicional.checked) total += 5000;
 
     window.totalNumerico = total;
-    resumenPrecio.textContent = "Precio estimado: $" + total.toLocaleString("es-AR");
+    resumenPrecio.textContent = "Precio orientativo: $" + total.toLocaleString("es-AR") + " · Sujeto a confirmación de administración.";
     return total;
 }
 
