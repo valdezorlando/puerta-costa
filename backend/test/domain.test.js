@@ -57,3 +57,9 @@ test("exige una fecha de viaje y rechaza fechas pasadas", () => {
 test("rechaza teléfonos con caracteres no permitidos", () => {
   assert.throws(() => normalizeReservation({ ...valid, telefonoPasajero: "telefono-invalido" }));
 });
+
+test("conserva sólo los extras de equipaje permitidos", () => {
+  const result = normalizeReservation({ ...valid, extras: { reposera: true, carpa: false, heladerita: "si", maletaAdicional: true } });
+  assert.deepEqual(result.extras, { reposera: true, carpa: false, heladerita: true, maletaAdicional: true });
+  assert.throws(() => normalizeReservation({ ...valid, extras: { arma: true } }));
+});
