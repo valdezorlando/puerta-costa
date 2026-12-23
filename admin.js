@@ -91,6 +91,11 @@ async function loadReservations() {
       detour.textContent="Recorrido: "+item.desvioEstado+(item.recorridoExtendidoMinutos!=null?" · +"+item.recorridoExtendidoMinutos+" min":"");
       actionCell.appendChild(detour);
     }
+    if(item.desvioRespuestaEn){
+      const consentAudit=document.createElement("p");
+      consentAudit.textContent="Respuesta del pasajero registrada: "+new Date(item.desvioRespuestaEn).toLocaleString("es-AR");
+      actionCell.appendChild(consentAudit);
+    }
     if(item.desvioEstado==="rechazado") {addAlternativeControl(actionCell,item);addAlternativeDropControl(actionCell,item);}
     if(item.desvioEstado==="pendiente"||item.desvioEstado==="alternativa_ofrecida") {const wait=document.createElement("p");wait.textContent=item.desvioEstado==="pendiente"?"Esperando aceptación o rechazo del pasajero. No asignar todavía.":item.alternativaTipo==="descenso"?"Esperando aceptación del descenso alternativo. El pasajero debe organizar por su cuenta el tramo restante. No asignar todavía.":"Esperando confirmación de la salida directa por parte del pasajero. No asignar todavía.";actionCell.appendChild(wait);}
     if(item.desvioEstado==="revision_manual") {
