@@ -20,6 +20,24 @@ async function loadPanel() {
   await loadFleet();
   await Promise.all([loadReservations(), loadReviews()]);
 }
+
+function addAssignmentControl(root,item,tramo,fecha,existingTripId){
+ const line=document.createElement("div");line.style.margin="8px 0";
+ const label=document.createElement("strong");label.textContent=tramo==="ida"?"Ida: ":"Vuelta: ";line.appendChild(label);
+ if(existingTripId){const text=document.createElement("span");text.textContent="Asignada a salida #"+existingTripId;line.appendChild(text);root.appendChild(line);return;}
+ if(!fecha){const text=document.createElement("span");text.textContent="Sin fecha";line.appendChild(text);root.appendChild(line);return;}
+ const choices=(window.fleetTrips||[]).filter(trip=>trip.tramo===tramo&&trip.fechaIda===fecha)
+  .map(trip=>({trip,stop:(trip.paradas||[]).find(stop=>String(stop.localidad).trim().toLocaleLowerCase("es-AR")===String(item.destino).trim().toLocaleLowerCase("es-AR"))}))
+  .filter(choice=>choice.stop);
+ if(!choices.length){const text=document.createElement("span");text.textContent="No hay salida con parada exacta para "+item.destino+" en "+fecha;line.appendChild(text);root.appendChild(line);return;}
+ const select=document.createElement("select");
+ for(const choice of choices){const option=document.createElement("option");option.value=choice.trip.viajeId+"|"+choice.stop.id;option.textContent="Auto "+choice.trip.auto+" · salida #"+choice.trip.viajeId;select.appendChild(option);}
+ line.appendChild(select);
+ const button=document.createElement("button");button.textContent="Asignar";
+ button.onclick=async()=>{try{const parts=select.value.split("|");await api("/admin/reservas/"+item.id+"/asignacion",{method:"PATCH",body:JSON.stringify({viajeId:Number(parts[0]),paradaId:Number(parts[1]),tramo})});await loadFleet();await loadReservations();status("Tramo asignado como pendiente de confirmación.","success");}catch(error){status(error.message,"error");}};
+ line.appendChild(button);root.appendChild(line);
+}
+
 async function loadReservations() {
   const rows = await api("/admin/reservas");
   const body = $("reservas"); body.replaceChildren();
@@ -36,7 +54,11 @@ async function loadReservations() {
       invite.textContent="Crear invitación de opinión";
       invite.onclick=async()=>{try{const result=await api("/admin/reservas/"+item.id+"/invitacion-resena",{method:"POST",body:"{}"});const link=document.createElement("a");link.href=result.invitacion;link.textContent="Abrir invitación";link.target="_blank";link.rel="noopener";actionCell.replaceChildren(link);status("Invitación creada. Compartila sólo con el pasajero de esta reserva.","success");}catch(e){status(e.message,"error");}};
       actionCell.appendChild(invite);
-    } else { actionCell.textContent="Disponible al finalizar el viaje"; }
+    } else {
+      addAssignmentControl(actionCell,item,"ida",item.fechaIda,item.viajeId);
+      if(item.fechaVuelta) addAssignmentControl(actionCell,item,"vuelta",item.fechaVuelta,item.viajeVueltaId);
+      else if(item.viajeVueltaId) addAssignmentControl(actionCell,item,"vuelta",null,item.viajeVueltaId);
+    }
     tr.appendChild(actionCell);
     body.appendChild(tr);
   }
