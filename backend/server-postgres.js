@@ -507,23 +507,23 @@ app.post("/chofer/reservas/:id/recoger", requireAuth, requireRole("chofer"), req
 
 app.post("/chofer/ubicacion", requireAuth, requireRole("chofer"), requireCsrf, async (req, res, next) => {
   try {
-    const { lat, lng } = req.body || {};
-    if (!Number.isFinite(Number(lat)) || Number(lat) < -90 || Number(lat) > 90 ||
+    const { auto, lat, lng } = req.body || {};
+    const vehicle = Number(auto);
+    if (!Number.isInteger(vehicle) || vehicle < 1 || vehicle > 6 ||
+        !Number.isFinite(Number(lat)) || Number(lat) < -90 || Number(lat) > 90 ||
         !Number.isFinite(Number(lng)) || Number(lng) < -180 || Number(lng) > 180) {
-      return res.status(400).json({ error: "Coordenadas inválidas" });
+      return res.status(400).json({ error: "Vehículo o coordenadas inválidas" });
     }
-    const assignments = await pool.query(
-      "SELECT auto FROM asignaciones_chofer WHERE usuario_id=$1 AND activa=TRUE",
-      [req.auth.user.id]
+    const assigned = await pool.query(
+      "SELECT 1 FROM asignaciones_chofer WHERE usuario_id=$1 AND auto=$2 AND activa=TRUE",
+      [req.auth.user.id, vehicle]
     );
-    if (!assignments.rowCount) return res.status(403).json({ error: "No tenés un vehículo asignado" });
-    for (const assignment of assignments.rows) {
-      await pool.query(
-        `INSERT INTO ubicaciones (auto, lat, lng, actualizado) VALUES ($1,$2,$3,NOW()::text)
-         ON CONFLICT (auto) DO UPDATE SET lat=EXCLUDED.lat, lng=EXCLUDED.lng, actualizado=EXCLUDED.actualizado`,
-        [assignment.auto, Number(lat), Number(lng)]
-      );
-    }
+    if (!assigned.rowCount) return res.status(403).json({ error: "Ese vehículo no está asignado a tu cuenta" });
+    await pool.query(
+      `INSERT INTO ubicaciones (auto, lat, lng, actualizado) VALUES ($1,$2,$3,NOW()::text)
+       ON CONFLICT (auto) DO UPDATE SET lat=EXCLUDED.lat, lng=EXCLUDED.lng, actualizado=EXCLUDED.actualizado`,
+      [vehicle, Number(lat), Number(lng)]
+    );
     res.json({ ok: true });
   } catch (error) { next(error); }
 });
