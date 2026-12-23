@@ -128,6 +128,18 @@ if (!process.env.DATABASE_URL) {
       const adminCsrf = boot.data.csrfToken;
       assert.equal(boot.data.user.rol, "admin");
 
+      const missingAccountLogin = await request("/auth/login", {
+        method: "POST",
+        body: { username: "no-such-user", password: "Wrong-password-for-timing-test!" }
+      });
+      const wrongPasswordLogin = await request("/auth/login", {
+        method: "POST",
+        body: { username: "ci-admin", password: "Wrong-password-for-timing-test!" }
+      });
+      assert.equal(missingAccountLogin.response.status, 401);
+      assert.equal(wrongPasswordLogin.response.status, 401);
+      assert.equal(missingAccountLogin.data.error, wrongPasswordLogin.data.error);
+
       const secondBoot = await request("/auth/bootstrap", {
         method: "POST", headers: { "X-Bootstrap-Token": "invalid" },
         body: { username: "other-admin", password: "Other-admin-password-2026!" }
