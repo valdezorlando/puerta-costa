@@ -10,6 +10,9 @@ const { normalizeReservation, isIsoDate } = require("./domain");
 const { createRoutingClient, validateCoordinates, getDetourConsentThreshold } = require("./routing");
 
 const scrypt = promisify(crypto.scrypt);
+// Salt efímero para que un usuario inexistente recorra el mismo costo aproximado
+// de derivación que una contraseña incorrecta de una cuenta existente.
+const DUMMY_LOGIN_SALT = crypto.randomBytes(16).toString("hex");
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
@@ -313,7 +316,10 @@ app.post("/auth/login", async (req, res, next) => {
       "SELECT id, username, password_hash, password_salt, rol FROM usuarios WHERE username = $1 AND activo = TRUE",
       [username]
     );
-    if (!result.rowCount) return res.status(401).json({ error: "Usuario o contraseña incorrectos" });
+    if (!result.rowCount) {
+      await scrypt(password, DUMMY_LOGIN_SALT, 64);
+      return res.status(401).json({ error: "Usuario o contraseña incorrectos" });
+    }
     const user = result.rows[0];
     const candidate = (await scrypt(password, user.password_salt, 64)).toString("hex");
     if (!safeEqualText(candidate, user.password_hash)) {
