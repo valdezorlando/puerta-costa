@@ -24,8 +24,9 @@ app.use((req, res, next) => {
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("Permissions-Policy", "geolocation=(self)");
-  // Política sólo de observación: permite inventariar violaciones sin bloquear
-  // Leaflet, OpenStreetMap, Nominatim ni los estilos inline aún existentes.
+  // CSP Report-Only no bloquea recursos; las violaciones se muestran en la
+  // consola del navegador. No hay collector remoto configurado todavía.
+  // La política contempla Leaflet, OpenStreetMap, Nominatim y estilos inline actuales.
   res.setHeader(
     "Content-Security-Policy-Report-Only",
     "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; " +
