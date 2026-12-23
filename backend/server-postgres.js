@@ -721,7 +721,7 @@ app.post("/admin/reservas/:id/evaluar-recorrido", requireAuth, requireRole("admi
     res.status(201).json({
       ...assessment,
       estado: "pendiente",
-      consentimientoUrl: baseUrl.replace(/\/$/, "") + "/recorrido.html?token=" + encodeURIComponent(token),
+      consentimientoUrl: baseUrl.replace(/\/$/, "") + "/recorrido.html#token=" + encodeURIComponent(token),
       mensaje: "Se requiere aceptación expresa del pasajero antes de asignar este recorrido."
     });
   } catch (error) {
@@ -767,11 +767,10 @@ app.post("/admin/reservas/:id/confirmar-recorrido-directo", requireAuth, require
   } catch (error) { next(error); }
 });
 
-app.get("/recorridos/consentimiento", async (req, res, next) => {
+async function sendRouteConsentDetails(token, res, next) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Referrer-Policy", "no-referrer");
   try {
-    const token = req.query.token;
     if (typeof token !== "string" || token.length < 32 || token.length > 128) {
       return res.status(400).json({ error: "Enlace de consentimiento inválido" });
     }
@@ -786,7 +785,7 @@ app.get("/recorridos/consentimiento", async (req, res, next) => {
     );
     if (!result.rowCount) return res.status(410).json({ error: "El enlace venció o ya fue utilizado" });
     const row = result.rows[0];
-    res.json({
+    return res.json({
       estado: row.estado,
       destino: row.destino,
       minutosExtra: row.minutosExtra,
@@ -794,8 +793,17 @@ app.get("/recorridos/consentimiento", async (req, res, next) => {
       destinoAlternativo: row.destinoAlternativo,
       alternativaTipo: row.alternativaTipo
     });
-  } catch (error) { next(error); }
-});
+  } catch (error) { return next(error); }
+}
+
+// GET se conserva temporalmente para enlaces anteriores. Los nuevos enlaces
+// usan fragmentos (#token=), y el navegador envía el token en el cuerpo POST.
+app.get("/recorridos/consentimiento", (req, res, next) =>
+  sendRouteConsentDetails(req.query.token, res, next)
+);
+app.post("/recorridos/consentimiento/detalle", (req, res, next) =>
+  sendRouteConsentDetails(req.body && req.body.token, res, next)
+);
 
 app.post("/recorridos/consentimiento", async (req, res, next) => {
   try {
@@ -913,7 +921,7 @@ app.post("/admin/reservas/:id/alternativa-directa", requireAuth, requireRole("ad
     });
     res.status(201).json({
       salida: offered,
-      consentimientoUrl: baseUrl.replace(/\/$/, "") + "/recorrido.html?token=" + encodeURIComponent(token),
+      consentimientoUrl: baseUrl.replace(/\/$/, "") + "/recorrido.html#token=" + encodeURIComponent(token),
       mensaje: "Alternativa directa ofrecida. No se asignará hasta que el pasajero confirme."
     });
   } catch (error) { next(error); }
@@ -996,7 +1004,7 @@ app.post("/admin/reservas/:id/alternativa-descenso", requireAuth, requireRole("a
       salida: offered,
       destinoSolicitado: offered.destinoSolicitado,
       destinoAlternativo: offered.localidad,
-      consentimientoUrl: baseUrl.replace(/\/$/, "") + "/recorrido.html?token=" + encodeURIComponent(token),
+      consentimientoUrl: baseUrl.replace(/\/$/, "") + "/recorrido.html#token=" + encodeURIComponent(token),
       mensaje: "Se ofreció una parada alternativa. No se asignará hasta que el pasajero acepte expresamente y comprenda que el tramo restante no está incluido ni garantizado."
     });
   } catch (error) { next(error); }
@@ -1192,7 +1200,7 @@ app.post("/admin/reservas/:id/invitacion-resena", requireAuth, requireRole("admi
       }
       return reservation.rows[0].id;
     });
-    res.status(201).json({ reservaId: result, invitacion: baseUrl.replace(/\/$/, "") + "/opinar.html?token=" + encodeURIComponent(token) });
+    res.status(201).json({ reservaId: result, invitacion: baseUrl.replace(/\/$/, "") + "/opinar.html#token=" + encodeURIComponent(token) });
   } catch (error) { next(error); }
 });
 
@@ -1371,16 +1379,15 @@ app.post("/admin/reservas/:id/solicitar-transferencia", requireAuth, requireRole
       importe: Number(result.importe),
       alias: result.alias_destino,
       venceEn: "48 horas",
-      enlace: baseUrl.replace(/\/$/, "") + "/pagar.html?token=" + encodeURIComponent(result.token)
+      enlace: baseUrl.replace(/\/$/, "") + "/pagar.html#token=" + encodeURIComponent(result.token)
     });
   } catch (error) { next(error); }
 });
 
-app.get("/pagos/detalle", async (req, res, next) => {
+async function sendPaymentDetails(token, res, next) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Referrer-Policy", "no-referrer");
   try {
-    const token = req.query.token;
     if (typeof token !== "string" || token.length < 32 || token.length > 128) {
       return res.status(410).json({ error: "El enlace de pago no es válido o venció" });
     }
@@ -1395,9 +1402,18 @@ app.get("/pagos/detalle", async (req, res, next) => {
     );
     if (!result.rowCount) return res.status(410).json({ error: "El enlace de pago no es válido o venció" });
     // El enlace funciona como credencial temporal: nunca almacenar su respuesta en cachés.
-    res.json(result.rows[0]);
-  } catch (error) { next(error); }
-});
+    return res.json(result.rows[0]);
+  } catch (error) { return next(error); }
+}
+
+// GET se conserva temporalmente para enlaces anteriores. Los nuevos enlaces
+// transportan la credencial en el fragmento y luego por un cuerpo POST.
+app.get("/pagos/detalle", (req, res, next) =>
+  sendPaymentDetails(req.query.token, res, next)
+);
+app.post("/pagos/detalle", (req, res, next) =>
+  sendPaymentDetails(req.body && req.body.token, res, next)
+);
 
 app.post("/pagos/comprobante",
   express.raw({ type: ["image/jpeg", "image/png", "application/pdf"], limit: "5mb" }),
