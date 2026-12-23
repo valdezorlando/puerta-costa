@@ -67,13 +67,6 @@ if (stagingMode && (
 )) {
   throw new Error("Staging requiere credenciales Basic Auth configuradas (contraseña mínima de 24 caracteres)");
 }
-const stagingMode = process.env.APP_STAGE === "staging";
-if (stagingMode && (
-  typeof process.env.STAGING_BASIC_USER !== "string" || !process.env.STAGING_BASIC_USER ||
-  typeof process.env.STAGING_BASIC_PASSWORD !== "string" || process.env.STAGING_BASIC_PASSWORD.length < 24
-)) {
-  throw new Error("Staging requiere credenciales Basic Auth configuradas (contraseña mínima de 24 caracteres)");
-}
 
 function hasValidStagingAuthorization(req) {
   const header = req.get("authorization") || "";
