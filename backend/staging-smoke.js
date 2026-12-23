@@ -67,12 +67,18 @@ async function main() {
     client = await pool.connect();
     const connection = await client.query(`
       SELECT current_database() AS database_name,
+             current_user AS role_name,
              current_setting('server_version') AS server_version,
-             (SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()) AS tls_enabled
+             (SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()) AS tls_enabled,
+             has_schema_privilege(current_user, 'public', 'CREATE') AS schema_create
     `);
     const details = connection.rows[0];
     assert(details.tls_enabled === true, "La conexión de la aplicación a PostgreSQL no está cifrada con TLS");
     assert(details.database_name === "puerta_costa", "DATABASE_URL no apunta a la base de staging esperada");
+    assert(details.role_name === "pc_staging_runtime",
+      "DATABASE_URL debe utilizar el rol restringido pc_staging_runtime");
+    assert(details.schema_create === false,
+      "El rol de la aplicación no debe poder crear objetos en el esquema public");
     results.push({
       check: "postgres-tls",
       status: "PASS",
@@ -111,7 +117,27 @@ async function main() {
     );
     const missingTables = tableResult.rows.filter((row) => !row.present).map((row) => row.name);
     assert(missingTables.length === 0, "Faltan tablas: " + missingTables.join(", "));
-    results.push({ check: "schema", status: "PASS", requiredTables: REQUIRED_TABLES.length });
+    const permissions = await client.query(`
+      SELECT
+        (SELECT bool_and(has_table_privilege(current_user, 'public.' || name,
+          'SELECT,INSERT,UPDATE,DELETE'))
+         FROM unnest($1::text[]) AS t(name)) AS all_tables_rw,
+        (SELECT bool_and(has_sequence_privilege(current_user, c.oid,
+          'USAGE,SELECT,UPDATE'))
+         FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+         WHERE n.nspname='public' AND c.relkind='S') AS all_sequences_rw
+    `, [REQUIRED_TABLES]);
+    assert(permissions.rows[0].all_tables_rw === true,
+      "El rol de staging no tiene lectura/escritura completa en todas las tablas requeridas");
+    assert(permissions.rows[0].all_sequences_rw === true,
+      "El rol de staging no tiene permisos sobre todas las secuencias necesarias");
+    results.push({
+      check: "schema-and-least-privilege",
+      status: "PASS",
+      requiredTables: REQUIRED_TABLES.length,
+      runtimeRole: details.role_name,
+      canCreateSchemaObjects: false
+    });
 
     client.release();
     client = null;
