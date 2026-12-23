@@ -782,15 +782,31 @@ app.post("/admin/reservas/:id/solicitar-transferencia", requireAuth, requireRole
       }
       const amount = Math.round(Number(r.total) * 20) / 100;
       if (!Number.isFinite(amount) || amount <= 0) { const error = new Error("El importe de la seña no es válido"); error.status = 409; throw error; }
-      const payment = await client.query(
-        "INSERT INTO pagos (reserva_id, metodo, estado, importe, alias_destino) VALUES ($1,'transferencia','pendiente_revision',$2,'envara2027') RETURNING id, importe, alias_destino",
-        [r.id, amount]
+      let payment = await client.query(
+        `SELECT p.id, p.importe, p.alias_destino FROM pagos p
+         WHERE p.reserva_id=$1 AND p.estado='pendiente_revision' AND p.enviado_en IS NULL
+         ORDER BY p.creado_en DESC LIMIT 1 FOR UPDATE`,
+        [r.id]
       );
+      if (!payment.rowCount) {
+        payment = await client.query(
+          "INSERT INTO pagos (reserva_id, metodo, estado, importe, alias_destino) VALUES ($1,'transferencia','pendiente_revision',$2,'envara2027') RETURNING id, importe, alias_destino",
+          [r.id, amount]
+        );
+      }
       const token = crypto.randomBytes(32).toString("base64url");
-      await client.query(
-        "INSERT INTO pagos_invitaciones (pago_id, token_hash, expira_en) VALUES ($1,$2,NOW()+INTERVAL '48 hours')",
-        [payment.rows[0].id, sha256(token)]
-      );
+      const invitation = await client.query("SELECT id FROM pagos_invitaciones WHERE pago_id=$1 FOR UPDATE", [payment.rows[0].id]);
+      if (invitation.rowCount) {
+        await client.query(
+          "UPDATE pagos_invitaciones SET token_hash=$1, expira_en=NOW()+INTERVAL '48 hours', usado_en=NULL, creado_en=NOW() WHERE id=$2",
+          [sha256(token), invitation.rows[0].id]
+        );
+      } else {
+        await client.query(
+          "INSERT INTO pagos_invitaciones (pago_id, token_hash, expira_en) VALUES ($1,$2,NOW()+INTERVAL '48 hours')",
+          [payment.rows[0].id, sha256(token)]
+        );
+      }
       return { ...payment.rows[0], token };
     });
     res.status(201).json({
