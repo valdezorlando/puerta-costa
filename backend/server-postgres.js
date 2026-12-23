@@ -67,24 +67,43 @@ if (stagingMode && (
 )) {
   throw new Error("Staging requiere credenciales Basic Auth configuradas (contraseña mínima de 24 caracteres)");
 }
-app.use((req, res, next) => {
-  if (!stagingMode || req.path === "/health") return next();
+const stagingMode = process.env.APP_STAGE === "staging";
+if (stagingMode && (
+  typeof process.env.STAGING_BASIC_USER !== "string" || !process.env.STAGING_BASIC_USER ||
+  typeof process.env.STAGING_BASIC_PASSWORD !== "string" || process.env.STAGING_BASIC_PASSWORD.length < 24
+)) {
+  throw new Error("Staging requiere credenciales Basic Auth configuradas (contraseña mínima de 24 caracteres)");
+}
+
+function hasValidStagingAuthorization(req) {
   const header = req.get("authorization") || "";
-  const match = /^Basic\s+([A-Za-z0-9+/=]+)$/i.exec(header);
-  let suppliedUser = "";
-  let suppliedPassword = "";
-  if (match) {
-    try {
-      const decoded = Buffer.from(match[1], "base64").toString("utf8");
-      const separator = decoded.indexOf(":");
-      if (separator >= 0) {
-        suppliedUser = decoded.slice(0, separator);
-        suppliedPassword = decoded.slice(separator + 1);
-      }
-    } catch (_) {}
+  const match = /^Basic\\s+([A-Za-z0-9+/=]+)$/i.exec(header);
+  if (!match) return false;
+  try {
+    const decoded = Buffer.from(match[1], "base64").toString("utf8");
+    const separator = decoded.indexOf(":");
+    if (separator < 0) return false;
+    const suppliedUser = decoded.slice(0, separator);
+    const suppliedPassword = decoded.slice(separator + 1);
+    return safeEqualText(suppliedUser, process.env.STAGING_BASIC_USER) &&
+      safeEqualText(suppliedPassword, process.env.STAGING_BASIC_PASSWORD);
+  } catch (_) {
+    return false;
   }
-  if (safeEqualText(suppliedUser, process.env.STAGING_BASIC_USER) &&
-      safeEqualText(suppliedPassword, process.env.STAGING_BASIC_PASSWORD)) return next();
+}
+
+const rateLimiter = createRateLimiter({
+  isAuthRequest(req) {
+    const authPath = req.path === "/auth" || req.path.startsWith("/auth/");
+    const failedStagingAuth = stagingMode && req.path !== "/health" &&
+      !hasValidStagingAuthorization(req);
+    return authPath || failedStagingAuth;
+  }
+});
+app.use(rateLimiter);
+
+app.use((req, res, next) => {
+  if (!stagingMode || req.path === "/health" || hasValidStagingAuthorization(req)) return next();
   res.setHeader("WWW-Authenticate", 'Basic realm="Puerta Costa staging", charset="UTF-8"');
   res.setHeader("Cache-Control", "no-store");
   return res.status(401).send("Entorno de pruebas protegido.");
