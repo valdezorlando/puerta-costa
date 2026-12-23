@@ -4,7 +4,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test",
+    "check": "node --check server-postgres.js && node --check migrate.js && node --check domain.js",
+    "migrate": "node migrate.js",
+    "start:postgres": "node server-postgres.js"
   },
   "keywords": [],
   "author": "",
@@ -13,6 +16,7 @@
   "dependencies": {
     "cors": "^2.8.6",
     "express": "^5.2.1",
-    "mercadopago": "^3.6.0"
+    "mercadopago": "^3.6.0",
+    "pg": "^8.16.3"
   }
 }
