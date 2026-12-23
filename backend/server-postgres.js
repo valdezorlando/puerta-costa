@@ -800,6 +800,11 @@ app.post("/admin/reservas/:id/solicitar-transferencia", requireAuth, requireRole
           "INSERT INTO pagos (reserva_id, metodo, estado, importe, alias_destino) VALUES ($1,'transferencia','pendiente_revision',$2,'envara2027') RETURNING id, importe, alias_destino",
           [r.id, amount]
         );
+      } else {
+        payment = await client.query(
+          "UPDATE pagos SET importe=$1 WHERE id=$2 RETURNING id, importe, alias_destino",
+          [amount, payment.rows[0].id]
+        );
       }
       const token = crypto.randomBytes(32).toString("base64url");
       const invitation = await client.query("SELECT id FROM pagos_invitaciones WHERE pago_id=$1 FOR UPDATE", [payment.rows[0].id]);
