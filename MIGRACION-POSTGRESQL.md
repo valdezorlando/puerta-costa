@@ -19,14 +19,15 @@
 - `total` se guarda como NUMERIC(12,2), no como texto.
 - Índices para búsquedas de disponibilidad y reservas recientes.
 - Restricciones de rango y unicidad para evitar viajes duplicados.
-- Las reservas deben crearse en transacción al asignar auto/butacas, para evitar sobreventa concurrente.
+- La migración `003_reservation_integrity.sql` agrega un trigger con bloqueo transaccional por fecha/auto para rechazar destinos incompatibles, autos exclusivos ya ocupados y butacas superpuestas, incluso ante solicitudes concurrentes.
+- El backend todavía debe traducir el conflicto SQL `23P01` a HTTP 409 y seleccionar/reintentar otro auto cuando corresponda.
 
 ## Procedimiento obligatorio
-1. Confirmar si existe una base SQLite con reservas reales en el servicio anterior o en un respaldo del propietario.
-2. Hacer respaldo verificable antes de migrar datos.
-3. Aplicar y probar esta migración primero en `migration-test`.
-4. Implementar acceso PostgreSQL con `pg` y consultas parametrizadas.
-5. Comparar conteos y muestras anonimizadas entre origen y destino.
+1. No importar las reservas antiguas: el propietario confirmó que eran ficticias.
+2. Aplicar y probar las migraciones `001`, `002` y `003` primero en `migration-test`.
+3. Implementar acceso PostgreSQL con `pg`, consultas parametrizadas y transacciones.
+4. Adaptar el backend y mapear snake_case a los nombres JSON actuales.
+5. Probar disponibilidad, conflictos simultáneos, autenticación y autorización.
 6. Solo entonces configurar `DATABASE_URL` en Render y hacer un despliegue controlado.
 
 ## No hacer todavía
