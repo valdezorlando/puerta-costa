@@ -29,7 +29,8 @@ El comando `start:postgres` ejecuta `server-postgres.js`. El comando de inicio a
 | `TRUST_PROXY` | `true` sólo si el servicio está detrás de un proxy confiable, como Render. |
 | `PG_POOL_MAX` | Máximo de conexiones PostgreSQL; por defecto 10. |
 | `PGSSL` | Dejar sin definir para usar TLS; `disable` sólo en entorno local aislado. |
-| `PGSSL_REJECT_UNAUTHORIZED` | Por defecto false para compatibilidad con el certificado administrado; evaluar con el proveedor antes de endurecer. |\n| `ORS_API_KEY` | Clave privada de OpenRouteService. Sólo servidor; nunca incluirla en Git, HTML, JavaScript del navegador ni respuestas HTTP. Dejar vacía/desconfigurada mantiene el cálculo deshabilitado. |
+| `PGSSL_REJECT_UNAUTHORIZED` | Por defecto false para compatibilidad con el certificado administrado; evaluar con el proveedor antes de endurecer. |
+| `ORS_API_KEY` | Clave privada de OpenRouteService. Sólo servidor; nunca incluirla en Git, HTML, JavaScript del navegador ni respuestas HTTP. Dejar vacía/desconfigurada mantiene el cálculo deshabilitado. |
 
 No configurar `MP_ACCESS_TOKEN`: Mercado Pago permanece deshabilitado. El primer cobro es transferencia manual, con aprobación humana.
 
