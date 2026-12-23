@@ -28,8 +28,9 @@ function addAssignmentControl(root,item,tramo,fecha,existingTripId){
  if(existingTripId){const text=document.createElement("span");text.textContent="Asignada a salida #"+existingTripId;line.appendChild(text);root.appendChild(line);return;}
  if(!fecha){const text=document.createElement("span");text.textContent="Sin fecha";line.appendChild(text);root.appendChild(line);return;}
  const effectiveDate=tramo==="ida"&&item.desvioEstado==="alternativa_confirmada"?item.fechaAlternativaOfrecida:fecha;
+ const acceptedDrop=tramo==="ida"&&item.desvioEstado==="alternativa_confirmada"&&item.alternativaTipo==="descenso";
  const choices=(window.fleetTrips||[]).filter(trip=>trip.tramo===tramo&&trip.fechaIda===effectiveDate&&(tramo!=="ida"||item.desvioEstado!=="alternativa_confirmada"||String(trip.viajeId)===String(item.viajeAlternativoId)))
-  .map(trip=>({trip,stop:(trip.paradas||[]).find(stop=>String(stop.localidad).trim().toLocaleLowerCase("es-AR")===String(item.destino).trim().toLocaleLowerCase("es-AR"))}))
+  .map(trip=>({trip,stop:(trip.paradas||[]).find(stop=>acceptedDrop?String(stop.id)===String(item.paradaAlternativaId):String(stop.localidad).trim().toLocaleLowerCase("es-AR")===String(item.destino).trim().toLocaleLowerCase("es-AR"))}))
   .filter(choice=>choice.stop);
  if(!choices.length){const text=document.createElement("span");text.textContent="No hay salida con parada exacta para "+item.destino+" en "+effectiveDate;line.appendChild(text);root.appendChild(line);return;}
  const select=document.createElement("select");
@@ -52,6 +53,20 @@ function addAlternativeControl(root,item){
  root.appendChild(select);root.appendChild(button);
 }
 
+
+function addAlternativeDropControl(root,item){
+ if(item.fechaVuelta){const note=document.createElement("p");note.textContent="La propuesta de bajar antes del destino sólo está habilitada para viajes de ida. La vuelta debe resolverse con una salida que llegue al destino solicitado.";root.appendChild(note);return;}
+ const choices=(window.fleetTrips||[]).filter(trip=>trip.tramo==="ida"&&trip.estado==="no_iniciado"&&trip.fechaIda===item.fechaIda)
+  .map(trip=>({trip,stop:(trip.paradas||[]).find(stop=>String(stop.localidad).trim().toLocaleLowerCase("es-AR")!==String(item.destino).trim().toLocaleLowerCase("es-AR")&&!((trip.paradas||[]).some(p=>String(p.localidad).trim().toLocaleLowerCase("es-AR")===String(item.destino).trim().toLocaleLowerCase("es-AR"))))}))
+  .filter(choice=>choice.stop);
+ if(!choices.length){const note=document.createElement("p");note.textContent="No hay una salida del mismo día con una parada alternativa disponible. No ofrecer un descenso fuera del destino sin verificarlo.";root.appendChild(note);return;}
+ const select=document.createElement("select");
+ for(const choice of choices){const option=document.createElement("option");option.value=choice.trip.viajeId+"|"+choice.stop.id;option.textContent=choice.trip.fechaIda+" · Auto "+choice.trip.auto+" · bajar en "+choice.stop.localidad;select.appendChild(option);}
+ const button=document.createElement("button");button.textContent="Ofrecer descenso alternativo (requiere aceptación)";
+ button.onclick=async()=>{try{const parts=select.value.split("|");const result=await api("/admin/reservas/"+item.id+"/alternativa-descenso",{method:"POST",body:JSON.stringify({viajeId:Number(parts[0]),paradaId:Number(parts[1])})});status(result.mensaje,"success");const link=document.createElement("a");link.href=result.consentimientoUrl;link.target="_blank";link.rel="noopener";link.textContent="Abrir consentimiento del pasajero";$("estado").append(" ");$("estado").appendChild(link);}catch(error){status(error.message,"error");}};
+ root.appendChild(select);root.appendChild(button);
+}
+
 async function loadReservations() {
   const rows = await api("/admin/reservas");
   const body = $("reservas"); body.replaceChildren();
@@ -69,7 +84,7 @@ async function loadReservations() {
       detour.textContent="Recorrido: "+item.desvioEstado+(item.recorridoExtendidoMinutos!=null?" · +"+item.recorridoExtendidoMinutos+" min":"");
       actionCell.appendChild(detour);
     }
-    if(item.desvioEstado==="rechazado") addAlternativeControl(actionCell,item);
+    if(item.desvioEstado==="rechazado") {addAlternativeControl(actionCell,item);addAlternativeDropControl(actionCell,item);}
     if(item.desvioEstado==="pendiente"||item.desvioEstado==="alternativa_ofrecida") {const wait=document.createElement("p");wait.textContent=item.desvioEstado==="pendiente"?"Esperando aceptación o rechazo del pasajero. No asignar todavía.":"Esperando confirmación de la salida directa por parte del pasajero. No asignar todavía.";actionCell.appendChild(wait);}
     if(item.desvioEstado==="revision_manual") {
       const wait=document.createElement("p");wait.textContent="Revisión manual obligatoria. Podés comparar los recorridos con ORS usando coordenadas verificadas. Pegá sólo puntos [longitud, latitud], nunca nombres ni direcciones.";actionCell.appendChild(wait);
@@ -78,6 +93,7 @@ async function loadReservations() {
       const evaluate=document.createElement("button");evaluate.textContent="Comparar recorrido (ORS)";evaluate.onclick=async()=>{try{const originalCoordinates=JSON.parse(original.value);const proposedCoordinates=JSON.parse(proposed.value);const result=await api("/admin/reservas/"+item.id+"/evaluar-recorrido",{method:"POST",body:JSON.stringify({originalCoordinates,proposedCoordinates})});await loadReservations();status(result.mensaje||("Recorrido evaluado: +"+result.extraMinutes+" minutos."),"success");if(result.consentimientoUrl){const link=document.createElement("a");link.href=result.consentimientoUrl;link.target="_blank";link.rel="noopener";link.textContent="Abrir consentimiento del pasajero";$("estado").append(" ");$("estado").appendChild(link);}}catch(error){status(error.message||"Revisá el formato JSON de las coordenadas.","error");}};actionCell.appendChild(evaluate);
       const reason=document.createElement("input");reason.placeholder="Motivo de revisión directa (20 a 500 caracteres)";reason.maxLength=500;reason.style.width="min(100%,320px)";actionCell.appendChild(reason);
       const review=document.createElement("button");review.textContent="Registrar recorrido directo";review.onclick=async()=>{try{await api("/admin/reservas/"+item.id+"/confirmar-recorrido-directo",{method:"POST",body:JSON.stringify({motivo:reason.value})});await loadReservations();status("Revisión manual registrada. Ahora podés continuar con la asignación.","success");}catch(error){status(error.message,"error");}};actionCell.appendChild(review);
+      addAlternativeDropControl(actionCell,item);
     }
     if (item.estado === "finalizada") {
       const invite=document.createElement("button");
