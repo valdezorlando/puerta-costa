@@ -342,6 +342,7 @@ app.get("/admin/reservas", requireAuth, requireRole("admin"), async (req, res, n
         recorrido_extendido_minutos AS "recorridoExtendidoMinutos",
         desvio_estado AS "desvioEstado", fecha_alternativa_ofrecida AS "fechaAlternativaOfrecida",
         fecha_alternativa_confirmada AS "fechaAlternativaConfirmada", viaje_alternativo_id AS "viajeAlternativoId",
+        alternativa_tipo AS "alternativaTipo", parada_alternativa_id AS "paradaAlternativaId",
         desvio_revision_manual_motivo AS "desvioRevisionManualMotivo",
         auto_vuelta AS "autoVuelta", viaje_id AS "viajeId", viaje_vuelta_id AS "viajeVueltaId",
         estado_reserva AS estado, precio_confirmado AS "precioConfirmado"
@@ -614,7 +615,7 @@ app.post("/admin/reservas/:id/evaluar-recorrido", requireAuth, requireRole("admi
         `UPDATE reservas SET recorrido_extendido_minutos=$1, acepta_recorrido_extendido=FALSE,
           desvio_estado='no_requerido', desvio_token_hash=NULL, desvio_token_expira_en=NULL,
           viaje_alternativo_id=NULL, fecha_alternativa_ofrecida=NULL,
-          fecha_alternativa_confirmada=FALSE WHERE id=$2`,
+          fecha_alternativa_confirmada=FALSE, alternativa_tipo=NULL, parada_alternativa_id=NULL WHERE id=$2`,
         [assessment.extraMinutes, req.params.id]
       );
       return res.json({ ...assessment, estado: "no_requerido", mensaje: "El desvío calculado no alcanza el umbral de 15 minutos." });
@@ -630,7 +631,7 @@ app.post("/admin/reservas/:id/evaluar-recorrido", requireAuth, requireRole("admi
         desvio_estado='pendiente', desvio_token_hash=$2,
         desvio_token_expira_en=NOW()+INTERVAL '48 hours',
         viaje_alternativo_id=NULL, fecha_alternativa_ofrecida=NULL,
-        fecha_alternativa_confirmada=FALSE WHERE id=$3`,
+        fecha_alternativa_confirmada=FALSE, alternativa_tipo=NULL, parada_alternativa_id=NULL WHERE id=$3`,
       [assessment.extraMinutes, sha256(token), req.params.id]
     );
     res.status(201).json({
@@ -670,7 +671,8 @@ app.post("/admin/reservas/:id/confirmar-recorrido-directo", requireAuth, require
         `UPDATE reservas SET desvio_estado='no_requerido', recorrido_extendido_minutos=0,
           acepta_recorrido_extendido=FALSE, desvio_token_hash=NULL, desvio_token_expira_en=NULL,
           viaje_alternativo_id=NULL, fecha_alternativa_ofrecida=NULL,
-          fecha_alternativa_confirmada=FALSE, desvio_revision_manual_por=$1,
+          fecha_alternativa_confirmada=FALSE, alternativa_tipo=NULL, parada_alternativa_id=NULL,
+          desvio_revision_manual_por=$1,
           desvio_revision_manual_en=NOW(), desvio_revision_manual_motivo=$2
          WHERE id=$3 RETURNING id, desvio_estado`,
         [req.auth.user.id, motivo.trim(), req.params.id]
@@ -692,8 +694,8 @@ app.get("/recorridos/consentimiento", async (req, res, next) => {
     const result = await pool.query(
       `SELECT r.desvio_estado AS estado, r.recorrido_extendido_minutos AS "minutosExtra",
         r.fecha_alternativa_ofrecida AS "fechaAlternativa", r.destino,
-        v.destino AS "destinoAlternativo"
-       FROM reservas r LEFT JOIN viajes v ON v.id=r.viaje_alternativo_id
+        r.alternativa_tipo AS "alternativaTipo", p.localidad AS "destinoAlternativo"
+       FROM reservas r LEFT JOIN viaje_paradas p ON p.id=r.parada_alternativa_id
        WHERE r.desvio_token_hash=$1 AND r.desvio_token_expira_en>NOW()
          AND r.desvio_estado IN ('pendiente','alternativa_ofrecida')`,
       [sha256(token)]
@@ -705,7 +707,8 @@ app.get("/recorridos/consentimiento", async (req, res, next) => {
       destino: row.destino,
       minutosExtra: row.minutosExtra,
       fechaAlternativa: row.fechaAlternativa,
-      destinoAlternativo: row.destinoAlternativo
+      destinoAlternativo: row.destinoAlternativo,
+      alternativaTipo: row.alternativaTipo
     });
   } catch (error) { next(error); }
 });
@@ -718,7 +721,7 @@ app.post("/recorridos/consentimiento", async (req, res, next) => {
     }
     const result = await withTransaction(async (client) => {
       const current = await client.query(
-        `SELECT id, desvio_estado FROM reservas
+        `SELECT id, desvio_estado, alternativa_tipo FROM reservas
          WHERE desvio_token_hash=$1 AND desvio_token_expira_en>NOW()
            AND desvio_estado IN ('pendiente','alternativa_ofrecida') FOR UPDATE`,
         [sha256(token)]
@@ -737,16 +740,18 @@ app.post("/recorridos/consentimiento", async (req, res, next) => {
          WHERE id=$4`,
         [nextState, !isAlternative && aceptar, isAlternative && aceptar, current.rows[0].id]
       );
-      return nextState;
+      return { estado: nextState, alternativaTipo: current.rows[0].alternativa_tipo };
     });
     res.json({
       ok: true,
-      estado: result,
-      mensaje: result === "aceptado"
+      estado: result.estado,
+      mensaje: result.estado === "aceptado"
         ? "Aceptaste expresamente el recorrido extendido. Administración todavía debe asignar y confirmar el viaje."
-        : result === "alternativa_confirmada"
-          ? "Confirmaste la salida directa alternativa. Administración todavía debe asignarla y confirmar el viaje."
-          : "La propuesta fue rechazada. No se asignará ese recorrido; administración deberá ofrecer una alternativa directa."
+        : result.estado === "alternativa_confirmada" && result.alternativaTipo === "descenso"
+          ? "Aceptaste bajar en la parada alternativa y organizar por tu cuenta el tramo restante. Administración todavía debe asignar y confirmar el viaje."
+          : result.estado === "alternativa_confirmada"
+            ? "Confirmaste la salida directa alternativa. Administración todavía debe asignarla y confirmar el viaje."
+            : "La propuesta fue rechazada. No se asignará ese recorrido; administración deberá ofrecer otra alternativa."
     });
   } catch (error) { next(error); }
 });
