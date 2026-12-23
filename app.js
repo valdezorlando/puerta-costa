@@ -368,3 +368,54 @@ crearBuscadorDireccion({
     idBusqueda: "buscar_direccion_destino", idMapa: "mapa-destino", idDireccion: "direccion_destino",
     idLat: "lat_destino", idLng: "lng_destino", vistaInicial: [-36.6, -56.7], zoomInicial: 9
 });
+
+// Las opiniones públicas provienen exclusivamente de reseñas aprobadas por administración.
+// Se construyen con textContent para que el contenido enviado por pasajeros nunca se interprete como HTML.
+async function cargarResenasPublicas() {
+    const root = document.getElementById("tarjetas-resenas");
+    if (!root) return;
+    try {
+        const response = await fetch("/resenas", {
+            headers: { Accept: "application/json" },
+            cache: "no-store"
+        });
+        if (!response.ok) throw new Error("No se pudieron consultar las opiniones");
+        const reviews = await response.json();
+        root.replaceChildren();
+        if (!Array.isArray(reviews) || reviews.length === 0) {
+            const empty = document.createElement("p");
+            empty.textContent = "Todavía no hay opiniones publicadas. Después de tu viaje vas a poder compartir la tuya.";
+            root.appendChild(empty);
+            return;
+        }
+        for (const review of reviews) {
+            const card = document.createElement("article");
+            card.className = "resena";
+            const stars = document.createElement("div");
+            stars.className = "estrellas";
+            const score = Math.max(1, Math.min(5, Number(review.puntaje) || 0));
+            stars.textContent = "★".repeat(score) + "☆".repeat(5 - score);
+            stars.setAttribute("aria-label", score + " de 5 estrellas");
+            const comment = document.createElement("p");
+            comment.textContent = review.comentario || "El pasajero calificó su experiencia.";
+            const author = document.createElement("p");
+            author.className = "nombre-resena";
+            author.textContent = review.nombrePublico || "Pasajero verificado";
+            card.append(stars, comment, author);
+            if (review.respuesta) {
+                const reply = document.createElement("p");
+                reply.className = "respuesta-resena";
+                reply.textContent = "Respuesta de Puerta Costa: " + review.respuesta;
+                card.appendChild(reply);
+            }
+            root.appendChild(card);
+        }
+    } catch (error) {
+        root.replaceChildren();
+        const notice = document.createElement("p");
+        notice.textContent = "No pudimos cargar las opiniones en este momento.";
+        root.appendChild(notice);
+        console.error("Error al cargar opiniones públicas:", error);
+    }
+}
+cargarResenasPublicas();
