@@ -267,3 +267,14 @@ La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a a
 - Neon `migration-test` continúa como destino de pruebas; GitHub `main` y Neon `main` siguen intactas.
 
 **Conclusión:** la aplicación candidata supera las pruebas unitarias y HTTP automatizadas en un PostgreSQL limpio, pero no está publicada. El despliegue de staging requiere cargar manualmente la variable secreta `DATABASE_URL` de la rama `migration-test` en Render desde el panel del titular, además de confirmar la URL HTTPS del servicio para `PUBLIC_BASE_URL` y `ALLOWED_ORIGINS`. No se debe copiar esa contraseña a Git ni a mensajes públicos.
+
+
+### Descenso alternativo con aceptación expresa — 23/12/2026
+
+- Se agregó la migración `016_alternative_dropoff_consent`: la reserva conserva el tipo de alternativa y la parada concreta propuesta, con FK a `viaje_paradas` y restricciones para impedir ofertas incompletas.
+- El panel administrativo puede ofrecer una parada de la misma salida y fecha cuando esa salida no llega al destino solicitado. Esta opción sólo se ofrece en reservas de ida sin vuelta contratada; las reservas ida/vuelta siguen bloqueadas para este caso hasta resolver ambos tramos por separado.
+- El pasajero recibe una advertencia explícita: el tramo desde la parada alternativa hasta su destino final no forma parte del servicio ni está garantizado por Puerta Costa. Debe aceptar expresamente bajo su responsabilidad; si rechaza, no se asigna.
+- El enlace es de un solo uso y vence a las 48 horas. Tras aceptar, la API sólo permite asignar la parada exacta que el pasajero aceptó; una parada distinta devuelve conflicto. La administración ve el destino solicitado y el punto de descenso acordado.
+- Se mantiene el control de butacas/exclusividad bajo bloqueo transaccional. La disponibilidad se comprueba de nuevo al asignar, por si otro pasajero ocupó la butaca entre la oferta y la respuesta.
+- Prueba HTTP añadida: salida con paradas Mar de Cobo/Miramar para destino solicitado Mar del Plata; consentimiento de descenso en Mar de Cobo; token de un solo uso; rechazo de asignación a Miramar; aceptación de asignación sólo en Mar de Cobo.
+- Esta alternativa no está habilitada para ida/vuelta. La API la rechaza de forma segura y el panel lo informa; no se promete transporte posterior al punto elegido.
