@@ -97,3 +97,55 @@ jobs:
           grep -q "Puerta Costa staging" /tmp/puerta-costa-worker-build/worker.js
           wc -c /tmp/puerta-costa-worker-build/worker.js
           find /tmp/puerta-costa-worker-build -maxdepth 3 -type f -printf '%P %s bytes\n' | sort
+      - name: Runtime smoke test in local Workers simulator
+        working-directory: backend
+        env:
+          CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: postgresql://postgres:postgres@127.0.0.1:5432/puerta_costa_test
+        run: |
+          BASIC_PASSWORD="worker-ci-stage-password-with-more-than-24-chars"
+          BOOTSTRAP_TOKEN="worker-ci-bootstrap-token-never-use-outside-ci"
+          echo "::add-mask::$BASIC_PASSWORD"
+          echo "::add-mask::$BOOTSTRAP_TOKEN"
+          cat > ../.dev.vars <<EOF
+          STAGING_BASIC_PASSWORD=$BASIC_PASSWORD
+          ADMIN_BOOTSTRAP_TOKEN=$BOOTSTRAP_TOKEN
+          PUBLIC_BASE_URL=https://puerta-costa.test
+          ALLOWED_ORIGINS=https://puerta-costa.test
+          EOF
+          npx --yes wrangler@4.177.0 dev --local --ip 127.0.0.1 --port 8787 --config ../wrangler.jsonc >/tmp/puerta-costa-worker-dev.log 2>&1 &
+          WORKER_PID=$!
+          trap 'kill "$WORKER_PID" 2>/dev/null || true; rm -f ../.dev.vars' EXIT
+          READY=0
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8787/health >/tmp/puerta-costa-health.json; then
+              READY=1
+              break
+            fi
+            if ! kill -0 "$WORKER_PID" 2>/dev/null; then
+              cat /tmp/puerta-costa-worker-dev.log
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "$READY" -ne 1 ]; then
+            cat /tmp/puerta-costa-worker-dev.log
+            exit 1
+          fi
+          grep -q '"ok":true' /tmp/puerta-costa-health.json
+          grep -q '"storage":"postgresql"' /tmp/puerta-costa-health.json
+          BASIC_USER="pc-staging"
+          NO_AUTH_STATUS=$(curl -sS -o /tmp/puerta-costa-noauth.txt -w '%{http_code}' http://127.0.0.1:8787/admin.html)
+          test "$NO_AUTH_STATUS" = "401"
+          ADMIN_STATUS=$(curl -sS -o /tmp/puerta-costa-admin.html -w '%{http_code}' -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/admin.html)
+          test "$ADMIN_STATUS" = "200"
+          grep -qi "Puerta Costa" /tmp/puerta-costa-admin.html
+          curl -fsSI -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/opinar.html | tr -d '\r' | grep -qi '^cache-control: private, no-store
+          curl -fsSI -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/opinar.html | tr -d '\r' | grep -qi '^referrer-policy: no-referrer
+          REVIEWS=$(curl -fsS -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/resenas)
+          test "$REVIEWS" = "[]"
+          BACKEND_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/backend/server-postgres.js)
+          test "$BACKEND_STATUS" = "404"
+          PRIVATE_TEXT_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/imagenes/about.txt)
+          test "$PRIVATE_TEXT_STATUS" = "404"
+          curl -fsSI -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/ | tr -d '\r' | grep -qi '^x-content-type-options: nosniff
+          echo "Worker runtime, Hyperdrive local connection, Basic Auth, assets, cache and public reviews: OK"
