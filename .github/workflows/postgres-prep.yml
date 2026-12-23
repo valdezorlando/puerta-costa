@@ -6,6 +6,13 @@ on:
       - security/audit-hardening
     paths:
       - backend/**
+      - admin.js
+      - recorrido.js
+      - admin.html
+      - recorrido.html
+      - index.html
+      - privacidad.html
+      - .github/workflows/postgres-prep.yml
   workflow_dispatch:
 
 permissions:
