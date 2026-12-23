@@ -454,7 +454,7 @@ app.get("/admin/flota", requireAuth, requireRole("admin"), async (req, res, next
   try {
     const result = await pool.query(
       `SELECT v.id AS "viajeId", v.auto, v.fecha_ida AS "fechaIda", v.tramo, v.estado,
-        (SELECT COUNT(*)::int FROM reservas r WHERE r.viaje_id=v.id OR r.viaje_vuelta_id=v.id) AS pasajeros,
+        (SELECT COUNT(*)::int FROM reservas r WHERE (r.viaje_id=v.id OR r.viaje_vuelta_id=v.id) AND r.estado_reserva<>'cancelada') AS pasajeros,
         (SELECT COALESCE(json_agg(json_build_object('id', p.id, 'orden', p.orden, 'localidad', p.localidad, 'direccion', p.direccion, 'lat', p.lat, 'lng', p.lng)), '[]'::json)
           FROM viaje_paradas p WHERE p.viaje_id=v.id) AS paradas,
         (SELECT COALESCE(json_agg(json_build_object('id', r.id, 'destino', r.destino, 'estado', r.estado_reserva)), '[]'::json)
@@ -477,7 +477,8 @@ app.get("/chofer/me", requireAuth, requireRole("chofer"), async (req, res, next)
           FILTER (WHERE r.id IS NOT NULL), '[]'::json) AS reservas
        FROM asignaciones_chofer a
        LEFT JOIN viajes v ON v.auto = a.auto
-       LEFT JOIN reservas r ON r.viaje_id = v.id OR r.viaje_vuelta_id = v.id
+       LEFT JOIN reservas r ON (r.viaje_id = v.id OR r.viaje_vuelta_id = v.id)
+         AND r.estado_reserva <> 'cancelada'
        LEFT JOIN viaje_paradas p ON p.id = CASE WHEN r.viaje_vuelta_id = v.id THEN r.parada_vuelta_id ELSE r.parada_id END
        WHERE a.usuario_id = $1 AND a.activa = TRUE
        GROUP BY a.auto, v.id ORDER BY v.fecha_ida, v.tramo`,
@@ -872,7 +873,7 @@ app.post("/chofer/viajes/:id/estado", requireAuth, requireRole("chofer"), requir
       }
       if (estado === "en_curso") {
         const pending = await client.query(
-          "SELECT COUNT(*)::int AS total FROM reservas WHERE (viaje_id=$1 OR viaje_vuelta_id=$1) AND estado_reserva <> 'confirmada'",
+          "SELECT COUNT(*)::int AS total FROM reservas WHERE (viaje_id=$1 OR viaje_vuelta_id=$1) AND estado_reserva NOT IN ('confirmada','cancelada')",
           [req.params.id]
         );
         if (pending.rows[0].total > 0) {
