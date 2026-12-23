@@ -16,6 +16,7 @@ test("Cloudflare staging binds only the verified Hyperdrive and routes assets th
   assert.equal(config.main, "./worker.mjs");
   assert.equal(config.workers_dev, true);
   assert.equal(config.preview_urls, false);
+  assert.equal(config.vars.PC_WORKERS_RUNTIME, "1");
   assert.equal(config.assets.binding, "ASSETS");
   assert.equal(config.assets.run_worker_first, true);
   assert.equal(config.hyperdrive.length, 1);
