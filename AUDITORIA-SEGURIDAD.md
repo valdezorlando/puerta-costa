@@ -119,3 +119,10 @@ Límites aún abiertos: el servidor SQLite sigue siendo `backend/index.js` y no 
 ## Integridad de viajes ida/vuelta — migraciones 006–008
 
 Se añadieron asignaciones y paradas independientes para ida y vuelta, estados de recogida por tramo y un trigger que valida exclusividad/butacas en ambos tramos. En Neon `migration-test` constan las migraciones 001–008. Prueba específica: dos reservas con butacas diferentes para el mismo vehículo/fecha/tramo fueron aceptadas; una reserva con butaca repetida sólo en el vehículo de vuelta fue rechazada; datos de prueba eliminados. La tabla `reservas` quedó vacía. Neon `main` continúa sin modificaciones.
+
+
+## Transferencia manual y comprobantes
+
+Se implementó en el backend candidato el circuito: administración fija precio y asigna todos los tramos; genera enlace temporal de pago; el pasajero ve total, seña del 20%, saldo y alias `envara2027`; sube PDF/PNG/JPEG de hasta 5 MiB; el archivo queda como BYTEA privado en PostgreSQL; administración descarga y aprueba/rechaza; sólo un pago aprobado por el importe exacto de la seña permite confirmar la reserva. La operación queda auditada en `pagos_eventos`. Mercado Pago sigue deshabilitado.
+
+La migración 009/010 fue aplicada en `migration-test`. Prueba de tabla y archivo ficticio completada y limpiada. El endpoint y las pantallas aún no están activas en producción porque `backend/index.js` sigue siendo SQLite; falta probar la API conectada a la base mediante entorno de prueba antes de cambiar el punto de entrada.
