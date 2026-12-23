@@ -136,3 +136,12 @@ La migración 011 agrega `reservas.extras`; el formulario envía los cuatro extr
 ## Aprobación humana pendiente: proveedor de rutas
 
 No se ha integrado ningún motor de rutas ni se han enviado coordenadas a terceros. La alternativa investigada es OpenRouteService Standard gratuito, sujeto a límites, atribución y licencia CC-BY-SA 4.0. Antes de usarlo se requiere autorización expresa para transmitir sólo coordenadas de origen/destino y definir el umbral de minutos que dispara el aviso de recorrido extendido. Hasta entonces, no se calcula ni promete tiempo extra; las asignaciones siguen siendo manuales.
+
+
+## Estado consolidado — 23/12/2026
+
+- Neon `migration-test`: migraciones 001–011 aplicadas; tablas de reservas, pagos y comprobantes sin filas de prueba al cierre.
+- GitHub Actions: instalación reproducible desde `package-lock.json`, comprobación de sintaxis de servidor y pantallas, 9 pruebas unitarias aprobadas.
+- GitHub: rama `security/audit-hardening` adelantada respecto de `main`, sin commits faltantes de `main`. No se modificó `main`.
+- No se cambió el punto de entrada `backend/index.js`: continúa SQLite. El servidor PostgreSQL es candidato y todavía no se desplegó ni se conectó por HTTP a Neon.
+- Pendientes de aprobación/configuración humana: proveedor de rutas y transmisión de coordenadas; umbral de desvío para consentimiento; tabla tarifaria definitiva; secreto de conexión de prueba para pruebas HTTP integrales; después, entorno de staging y aprobación de publicación.
