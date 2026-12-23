@@ -164,6 +164,8 @@ if (!process.env.DATABASE_URL) {
         method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf), body: {}
       });
       assert.equal(payment.response.status, 201);
+      assert.equal(payment.response.headers.get("cache-control"), "no-store");
+      assert.equal(payment.response.headers.get("referrer-policy"), "no-referrer");
       assert.equal(payment.data.importe, 20000);
       assert.equal(payment.data.alias, "envara2027");
       const paymentToken = new URL(payment.data.enlace).searchParams.get("token");
@@ -201,6 +203,8 @@ if (!process.env.DATABASE_URL) {
         method: "POST", headers: { "Content-Type": "image/png", "X-Upload-Token": paymentToken, "X-File-Name": "receipt.png" }, body: png
       });
       assert.equal(uploaded.response.status, 201);
+      assert.equal(uploaded.response.headers.get("cache-control"), "no-store");
+      assert.equal(uploaded.response.headers.get("referrer-policy"), "no-referrer");
       const replay = await request("/pagos/comprobante", {
         method: "POST", headers: { "Content-Type": "image/png", "X-Upload-Token": paymentToken, "X-File-Name": "replay.png" }, body: png
       });
@@ -283,6 +287,8 @@ if (!process.env.DATABASE_URL) {
         method: "POST", body: { token: reviewToken, puntaje: 5, comentario: "Viaje puntual y muy bueno", nombrePublico: "Pasajero 5491100000015" }
       });
       assert.equal(review.response.status, 201);
+      assert.equal(review.response.headers.get("cache-control"), "no-store");
+      assert.equal(review.response.headers.get("referrer-policy"), "no-referrer");
       assert.equal(review.data.resena.estado, "pendiente");
       const replayedReview = await request("/resenas", {
         method: "POST", body: { token: reviewToken, puntaje: 5, comentario: "Opinión duplicada", nombrePublico: "Pasajero CI" }
