@@ -278,3 +278,14 @@ La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a a
 - Se mantiene el control de butacas/exclusividad bajo bloqueo transaccional. La disponibilidad se comprueba de nuevo al asignar, por si otro pasajero ocupó la butaca entre la oferta y la respuesta.
 - Prueba HTTP añadida: salida con paradas Mar de Cobo/Miramar para destino solicitado Mar del Plata; consentimiento de descenso en Mar de Cobo; token de un solo uso; rechazo de asignación a Miramar; aceptación de asignación sólo en Mar de Cobo.
 - Esta alternativa no está habilitada para ida/vuelta. La API la rechaza de forma segura y el panel lo informa; no se promete transporte posterior al punto elegido.
+
+
+### Endurecimiento adicional — umbral de desvío configurable — 23/12/2026
+
+- Se encontró una regla comercial implícita: el endpoint de evaluación de recorrido llamaba al motor ORS con un umbral fijo de 15 minutos, aunque el umbral definitivo todavía no había sido aprobado.
+- Se eliminó el valor predeterminado del motor. Ahora el servidor sólo evalúa el recorrido si existe `DETOUR_CONSENT_THRESHOLD_MINUTES` con un entero entre 1 y 240.
+- Si la variable falta o es inválida, el endpoint devuelve 503 y deja la solicitud en `revision_manual`; no inventa minutos ni envía un consentimiento automático.
+- El mensaje al pasajero toma el umbral configurado, no un número fijo.
+- Se añadieron pruebas unitarias para umbrales ausentes, vacíos, fuera de rango, decimales y configuración explícita.
+- El workflow de CI define 15 minutos exclusivamente para su base PostgreSQL efímera y datos ficticios. Esto no configura el umbral comercial de staging ni producción.
+- Cambios realizados sólo en `security/audit-hardening`. No se modificó `main`, Neon ni Render. La consulta de ejecuciones de GitHub Actions no devolvió todavía una ejecución asociada a los commits recientes; la validación CI queda pendiente de confirmación.
