@@ -936,10 +936,15 @@ app.patch("/admin/reservas/:id/asignacion", requireAuth, requireRole("admin"), r
          AND (($3='ida' AND r.viaje_id IS NULL) OR ($3='vuelta' AND r.viaje_vuelta_id IS NULL))
          AND r.desvio_estado NOT IN ('pendiente','rechazado','alternativa_ofrecida','revision_manual')
          AND (
-           ($3='ida' AND lower(p.localidad)=lower(r.destino) AND (
-             (r.desvio_estado <> 'alternativa_confirmada' AND r.fecha_ida=v.fecha_ida)
-             OR (r.desvio_estado='alternativa_confirmada' AND r.fecha_alternativa_confirmada=TRUE
-                 AND r.viaje_alternativo_id=v.id AND r.fecha_alternativa_ofrecida=v.fecha_ida)
+           ($3='ida' AND (
+             (r.desvio_estado='alternativa_confirmada' AND r.fecha_alternativa_confirmada=TRUE
+               AND r.viaje_alternativo_id=v.id AND r.fecha_alternativa_ofrecida=v.fecha_ida
+               AND (
+                 (r.alternativa_tipo='directa' AND lower(p.localidad)=lower(r.destino))
+                 OR (r.alternativa_tipo='descenso' AND r.parada_alternativa_id=p.id)
+               ))
+             OR (r.desvio_estado<>'alternativa_confirmada' AND r.alternativa_tipo IS NULL
+               AND r.fecha_ida=v.fecha_ida AND lower(p.localidad)=lower(r.destino))
            ))
            OR ($3='vuelta' AND COALESCE(r.fecha_vuelta,r.fecha_ida)=v.fecha_ida AND lower(p.localidad)=lower(r.destino))
          )
