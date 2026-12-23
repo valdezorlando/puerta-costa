@@ -32,7 +32,16 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px;bord
 <div id="panel" hidden>
 <section><h2>Solicitudes de viaje</h2><p class="muted">Una solicitud no queda confirmada hasta revisar precio, salida y disponibilidad.</p><div class="scroll"><table><thead><tr><th>Número</th><th>Pasajero</th><th>Viaje</th><th>Estado</th><th>Precio</th><th>Acción</th></tr></thead><tbody id="reservas"></tbody></table></div></section>
 <section><h2>Opiniones pendientes</h2><div id="resenas"></div></section>
-<section><h2>Flota y salidas</h2><p class="muted">Las asignaciones deben realizarse después de comprobar recorrido, butacas y compatibilidad de horarios.</p><div id="flota"></div></section>
+<section><h2>Flota y salidas</h2><p class="muted">Las asignaciones deben realizarse después de comprobar recorrido, butacas y compatibilidad de horarios.</p><div id="flota"></div>
+<h3>Programar una salida</h3>
+<form id="form-salida">
+<label for="auto-salida">Vehículo</label><select id="auto-salida"><option value="1">Auto 1</option><option value="2">Auto 2</option><option value="3">Auto 3</option><option value="4">Auto 4</option><option value="5">Auto 5</option><option value="6">Auto 6</option></select>
+<label for="fecha-salida">Fecha</label><input id="fecha-salida" type="date" required>
+<label for="tramo-salida">Tramo</label><select id="tramo-salida"><option value="ida">Ida</option><option value="vuelta">Vuelta</option></select>
+<label for="destino-salida">Destino principal de referencia</label><input id="destino-salida" maxlength="120" required placeholder="Ej.: Pinamar">
+<label for="paradas-salida">Paradas, una por línea (localidad | dirección | latitud | longitud)</label><textarea id="paradas-salida" rows="4" required placeholder="San Clemente del Tuyú | Dirección opcional | -36.35 | -56.72&#10;Pinamar | Dirección opcional | -37.11 | -56.86"></textarea>
+<button>Guardar salida y paradas</button>
+</form></section>
 </div>
 <p id="estado" role="status"></p>
 </main>
