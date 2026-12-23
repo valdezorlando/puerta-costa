@@ -60,3 +60,8 @@ Verificación: las cinco migraciones aparecen en `schema_migrations`, existen la
 - `006_round_trip_assignments`: agrega vínculo separado a la salida de vuelta, vehículo de vuelta y parada de descenso para cada tramo.
 - `007_round_trip_pickups`: agrega estado/hora de recogida independiente para la vuelta.
 - Ambas aplicadas únicamente en Neon `migration-test`. Verificación: migraciones 001–007 registradas, seis columnas nuevas esperadas presentes y tabla `reservas` con cero filas.
+
+
+## Migraciones 008 — integridad de ida y vuelta (23/12/2026)
+
+La migración `008_round_trip_conflict_integrity` reemplaza el trigger de conflictos para validar por separado el vehículo/fecha del tramo de ida y el vehículo/fecha del tramo de vuelta. Mantiene la compatibilidad de destinos múltiples y bloquea exclusividad o butacas solapadas dentro del mismo tramo. Aplicada sólo en Neon `migration-test`; prueba: dos reservas con butacas distintas en ambos tramos se aceptaron y una tercera que repetía butaca en el vehículo de vuelta fue rechazada. Las filas de prueba se eliminaron.
