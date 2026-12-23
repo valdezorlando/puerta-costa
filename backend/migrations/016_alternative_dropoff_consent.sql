@@ -4,7 +4,7 @@ ALTER TABLE reservas
   ADD COLUMN IF NOT EXISTS alternativa_tipo TEXT,
   ADD COLUMN IF NOT EXISTS parada_alternativa_id BIGINT REFERENCES viaje_paradas(id) ON DELETE SET NULL;
 
-DO $
+DO $block$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='reservas_alternativa_tipo_valido') THEN
     ALTER TABLE reservas ADD CONSTRAINT reservas_alternativa_tipo_valido
@@ -18,7 +18,7 @@ BEGIN
             AND viaje_alternativo_id IS NOT NULL AND fecha_alternativa_ofrecida IS NOT NULL)
       );
   END IF;
-END $;
+END $block$;
 
 CREATE INDEX IF NOT EXISTS idx_reservas_parada_alternativa
   ON reservas (parada_alternativa_id) WHERE parada_alternativa_id IS NOT NULL;
