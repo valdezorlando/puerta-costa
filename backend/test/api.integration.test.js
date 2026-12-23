@@ -100,6 +100,12 @@ if (!process.env.DATABASE_URL) {
       assert.match(booking.data.mensaje, /Todavía no está confirmada/);
       const reservationId = booking.data.id;
 
+      const directReview = await request("/admin/reservas/" + reservationId + "/confirmar-recorrido-directo", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { motivo: "Prueba automatizada: se verificó el recorrido directo en el entorno de datos ficticios." }
+      });
+      assert.equal(directReview.response.status, 200);
+
       const assignment = await request("/admin/reservas/" + reservationId + "/asignacion", {
         method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf),
         body: { viajeId: Number(tripId), paradaId: Number(stopId), tramo: "ida" }
