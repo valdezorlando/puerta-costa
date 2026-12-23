@@ -22,14 +22,14 @@ Fuentes oficiales:
 
 ## Compatibilidad confirmada
 
-- Cloudflare documenta Express sobre Workers mediante `nodejs_compat` y `httpServerHandler` desde `cloudflare:node`.
+- Cloudflare documenta Express sobre Workers mediante `nodejs_compat` y la integración HTTP de `cloudflare:node`; esta rama usa `handleAsNodeRequest` para envolver cada solicitud.
 - Cloudflare documenta la conexión a Neon mediante Hyperdrive.
 - La dependencia actual `pg` es 8.16.3, que cumple la versión mínima documentada por Cloudflare para Hyperdrive.
 - El backend actual usa Express 5, CommonJS, `pg.Pool` global, `express.static` con lectura desde disco y un `app.listen()` condicionado a `require.main`.
 
 ## Bloqueos de adaptación que deben resolverse antes de desplegar
 
-1. **Ciclo de vida del servidor:** el entrypoint Worker debe arrancar Express mediante `httpServerHandler`; no debe depender del arranque tradicional del proceso Node.
+1. **Ciclo de vida del servidor:** el entrypoint Worker debe enrutar cada solicitud con `handleAsNodeRequest`; no debe depender del arranque tradicional del proceso Node.
 2. **Configuración por request/runtime:** los bindings de Cloudflare (Hyperdrive y secretos) no son variables de entorno Node ordinarias. Hay que inyectarlos de forma segura antes de inicializar el backend, sin filtrar secretos ni mezclar configuraciones entre requests.
 3. **PostgreSQL:** Cloudflare recomienda crear un `pg.Client` por request y dejar que Hyperdrive gestione el pool del origen. El `backend/db.js` actual crea un `pg.Pool` global y requiere una adaptación y pruebas específicas. No desplegar el pool actual sin verificar su comportamiento en Workers.
 4. **Archivos estáticos:** `express.static` depende del filesystem del proyecto. En Workers los HTML, JS, CSS e imágenes deben servirse desde Static Assets con una allowlist estricta. Nunca publicar `backend/`, migraciones, documentación privada, archivos de entorno o código interno.
@@ -40,7 +40,7 @@ Fuentes oficiales:
 
 ## Arquitectura objetivo de staging
 
-- Worker Express adaptado con `cloudflare:node` / `httpServerHandler`.
+- Worker Express adaptado con `cloudflare:node` / `handleAsNodeRequest`.
 - Static Assets con allowlist, sin servir el directorio backend.
 - Hyperdrive conectado exclusivamente a la rama Neon `puerta-costa-staging` y con rol de mínimo privilegio.
 - Variables y secretos configurados desde el panel Cloudflare, nunca en Git.
