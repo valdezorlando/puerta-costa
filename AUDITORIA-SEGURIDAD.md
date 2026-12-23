@@ -420,3 +420,12 @@ La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a a
 - Acción manual en Settings → Branches / Rules: proteger `main` y `security/audit-hardening`; exigir pull request antes de integrar; al menos una aprobación; invalidar aprobaciones obsoletas al cambiar commits; exigir el check de CI `lock-and-test`; bloquear force-push y borrado de ramas; no habilitar bypass salvo política explícita.
 - El workflow vive actualmente en la rama candidata. Para exigir su check en `main`, primero debe incorporarse el workflow de forma revisada a la rama base; no se recomienda fusionar automáticamente los 309+ commits de la rama candidata para lograrlo.
 - La conexión GitHub utilizada en esta sesión sólo permitió leer reglas y ramas, no activar branch protection. No se cambió la configuración del repositorio.
+## Consolidado de la tanda adicional — 23/12/2026
+
+- GitHub Actions run 201, commit `51ace2a4290623027f6fabb12b6ffe8a747433ea`: `success`.
+- `npm audit --omit=dev --audit-level=high`: 0 vulnerabilidades.
+- `npm run check`: correcto.
+- `npm test`: 27 aprobadas, 0 fallidas, 0 canceladas, 0 omitidas.
+- Casos nuevos cubiertos: invitaciones con token en fragmento y detalle por POST; clientes no vuelven a usar query para credenciales; Origin ausente o externo rechazado con 403; errores genéricos de login para usuario inexistente/contraseña incorrecta con scrypt ficticio en el caso inexistente; cookie de sesión malformada responde 401 en lugar de 500.
+- GitHub Actions posteriores a la migración final de tokens, `ALLOWED_ORIGINS` y protección de login/cookies completaron con éxito. Los fallos intermedios correspondieron a commits de transición ejecutados antes de que el servidor, clientes, tests y variable de origen estuvieran actualizados en conjunto; la ejecución 201 valida el conjunto completo de esos cambios.
+- La documentación de configuración ahora exige `ALLOWED_ORIGINS` exacto para mutaciones administrativas y conserva GET por query sólo durante la expiración máxima de enlaces ya enviados (30 días para reseñas).
