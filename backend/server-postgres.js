@@ -306,7 +306,7 @@ app.patch("/admin/reservas/:id", requireAuth, requireRole("admin"), requireCsrf,
       return res.status(400).json({ error: "El precio debe ser mayor que cero" });
     }
     await withTransaction(async (client) => {
-      const current = await client.query("SELECT id, total, precio_confirmado FROM reservas WHERE id=$1 FOR UPDATE", [id]);
+      const current = await client.query("SELECT id, total, precio_confirmado, fecha_ida, fecha_vuelta, viaje_id, viaje_vuelta_id FROM reservas WHERE id=$1 FOR UPDATE", [id]);
       if (!current.rowCount) {
         const error = new Error("Reserva no encontrada"); error.status = 404; throw error;
       }
@@ -314,6 +314,11 @@ app.patch("/admin/reservas/:id", requireAuth, requireRole("admin"), requireCsrf,
       const nextConfirmed = precioConfirmado === undefined ? current.rows[0].precio_confirmado : Boolean(precioConfirmado);
       if (estado === "confirmada" && (!nextTotal || !nextConfirmed)) {
         const error = new Error("Para confirmar, primero cargá un precio aprobado y marcá precioConfirmado"); error.status = 409; throw error;
+      }
+      if (estado === "confirmada" &&
+          ((current.rows[0].fecha_ida && !current.rows[0].viaje_id) ||
+           (current.rows[0].fecha_vuelta && !current.rows[0].viaje_vuelta_id))) {
+        const error = new Error("Todavía falta asignar una salida para cada tramo solicitado"); error.status = 409; throw error;
       }
       if (estado === "confirmada") {
         const payment = await client.query(
@@ -773,12 +778,13 @@ app.post("/admin/reservas/:id/solicitar-transferencia", requireAuth, requireRole
     }
     const result = await withTransaction(async (client) => {
       const reservation = await client.query(
-        "SELECT id, total, precio_confirmado, estado_reserva, viaje_id, viaje_vuelta_id FROM reservas WHERE id=$1 FOR UPDATE",
+        "SELECT id, total, precio_confirmado, estado_reserva, viaje_id, viaje_vuelta_id, fecha_ida, fecha_vuelta FROM reservas WHERE id=$1 FOR UPDATE",
         [req.params.id]
       );
       if (!reservation.rowCount) { const error = new Error("Reserva no encontrada"); error.status = 404; throw error; }
       const r = reservation.rows[0];
-      if (!r.total || !r.precio_confirmado || r.estado_reserva !== "pendiente_confirmacion" || (!r.viaje_id && !r.viaje_vuelta_id)) {
+      if (!r.total || !r.precio_confirmado || r.estado_reserva !== "pendiente_confirmacion" ||
+          (!r.viaje_id && !r.viaje_vuelta_id) || (r.fecha_ida && !r.viaje_id) || (r.fecha_vuelta && !r.viaje_vuelta_id)) {
         const error = new Error("Antes de solicitar la transferencia, asigná la salida y confirmá el precio"); error.status = 409; throw error;
       }
       const amount = Math.round(Number(r.total) * 20) / 100;
