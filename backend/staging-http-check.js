@@ -84,7 +84,7 @@ async function main(env = process.env, fetchImpl = globalThis.fetch) {
 
   const locked = await request("/admin.html", { auth: false });
   assert(locked.status === 401, "Una página protegida debe rechazar Basic Auth ausente");
-  assert(/^Basic\\s+/i.test(locked.headers.get("www-authenticate") || ""),
+  assert(/^Basic\s+/i.test(locked.headers.get("www-authenticate") || ""),
     "La respuesta 401 no incluyó el desafío Basic Auth");
   assert(locked.headers.get("cache-control") === "no-store",
     "La respuesta de Basic Auth debe usar no-store");
