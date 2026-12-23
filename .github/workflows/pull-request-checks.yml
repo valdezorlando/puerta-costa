@@ -164,5 +164,6 @@ jobs:
           test "$BACKEND_STATUS" = "404"
           PRIVATE_TEXT_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/imagenes/about.txt)
           test "$PRIVATE_TEXT_STATUS" = "404"
-          curl -fsSI -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/ | tr -d '\r' | grep -qi 'x-content-type-options: nosniff'
+          curl -sS -D /tmp/puerta-costa-root.headers -o /dev/null -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/
+          grep -qi 'x-content-type-options: nosniff' /tmp/puerta-costa-root.headers
           echo "Worker runtime, Hyperdrive local connection, Basic Auth, assets, cache and public reviews: OK"
