@@ -88,13 +88,22 @@ const rateLimiter = createRateLimiter({
   isAuthRequest(req) {
     const authPath = req.path === "/auth" || req.path.startsWith("/auth/");
     const failedStagingAuth = stagingMode && req.path !== "/health" &&
+      !(req.path === "/reservas" && req.method === "POST") &&
       !hasValidStagingAuthorization(req);
     return authPath || failedStagingAuth;
   }
 });
 app.use(rateLimiter);
+// Límite específico para evitar spam en el formulario público: 5 solicitudes por IP cada 15 minutos.
+const reservationRateLimiter = createRateLimiter({
+  authLimit: 5,
+  generalLimit: 5,
+  windowMs: 15 * 60 * 1000
+});
 
 function isPublicStagingPreviewRequest(req) {
+  // El formulario público puede crear solicitudes en staging; las demás mutaciones siguen cerradas.
+  if (req.method === "POST" && req.path === "/reservas") return true;
   if (!["GET", "HEAD"].includes(req.method)) return false;
   if (["/", "/index.html", "/app.js", "/estilo.css", "/favicon.png", "/privacidad.html"].includes(req.path)) {
     return true;
@@ -103,8 +112,8 @@ function isPublicStagingPreviewRequest(req) {
 }
 
 app.use((req, res, next) => {
-  // La vista pública de demostración sólo entrega la portada y recursos visuales.
-  // Todas las páginas operativas y cualquier API/mutación siguen protegidas.
+  // La vista pública permite portada, lectura de disponibilidad y envío limitado de solicitudes.
+  // Paneles, cuentas, operaciones de chofer y pagos siguen protegidos.
   if (!stagingMode || req.path === "/health" ||
       req.path === "/disponibilidad" && ["GET", "HEAD"].includes(req.method) ||
       isPublicStagingPreviewRequest(req)) return next();
@@ -462,7 +471,7 @@ app.get("/disponibilidad", (req, res) => {
   });
 });
 
-app.post("/reservas", async (req, res, next) => {
+app.post("/reservas", reservationRateLimiter, async (req, res, next) => {
   try {
     const booking = normalizeReservation(req.body);
     const id = (BigInt("0x" + crypto.randomBytes(8).toString("hex")) & ((1n << 62n) - 1n)).toString();
