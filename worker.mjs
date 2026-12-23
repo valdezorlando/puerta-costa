@@ -1,9 +1,5 @@
 import { env } from "cloudflare:workers";
 import { handleAsNodeRequest } from "cloudflare:node";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
-
 function setRuntimeEnv(name, value) {
   if (typeof value === "string" && value.length > 0) {
     process.env[name] = value;
@@ -30,8 +26,14 @@ setRuntimeEnv("ALLOWED_ORIGINS", env.ALLOWED_ORIGINS || env.PUBLIC_BASE_URL);
 setRuntimeEnv("ORS_API_KEY", env.ORS_API_KEY);
 setRuntimeEnv("DETOUR_CONSENT_THRESHOLD_MINUTES", env.DETOUR_CONSENT_THRESHOLD_MINUTES || "15");
 
-const { app, setStaticAssetsBinding } = require("./backend/server-postgres.js");
-const { withRequestClient } = require("./backend/db.js");
+// Importaciones dinámicas locales: se evalúan después de preparar el entorno
+// y Wrangler puede empaquetar todo el backend CommonJS dentro del Worker.
+const serverModule = await import("./backend/server-postgres.js");
+const databaseModule = await import("./backend/db.js");
+const server = serverModule.default || serverModule;
+const database = databaseModule.default || databaseModule;
+const { app, setStaticAssetsBinding } = server;
+const { withRequestClient } = database;
 
 setStaticAssetsBinding(env.ASSETS);
 const PORT = 8787;
