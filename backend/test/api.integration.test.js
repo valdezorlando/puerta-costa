@@ -143,6 +143,13 @@ if (!process.env.DATABASE_URL) {
       assert.equal(tokenPage.headers.get("referrer-policy"), "no-referrer");
       const tokenPageHtml = await tokenPage.text();
       assert.match(tokenPageHtml, /name="referrer" content="no-referrer"/);
+      for (const page of ["opinar.html", "recorrido.html"]) {
+        const tokenPageResponse = await fetch(base + "/" + page + "?token=" + encodeURIComponent(paymentToken));
+        assert.equal(tokenPageResponse.status, 200);
+        assert.equal(tokenPageResponse.headers.get("cache-control"), "private, no-store");
+        assert.equal(tokenPageResponse.headers.get("referrer-policy"), "no-referrer");
+        assert.match(await tokenPageResponse.text(), /name="referrer" content="no-referrer"/);
+      }
 
       const details = await request("/pagos/detalle?token=" + encodeURIComponent(paymentToken));
       assert.equal(details.response.status, 200);
@@ -246,6 +253,77 @@ if (!process.env.DATABASE_URL) {
       assert.equal(visible.response.status, 200);
       assert.equal(visible.data.length, 1);
       assert.equal(visible.data[0].respuesta, "Gracias por viajar con Puerta Costa.");
+
+      const returnDate = futureDate(35);
+      const roundTripDate = futureDate(31);
+      const idaTrip = await request("/admin/viajes", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { auto: 2, fechaIda: roundTripDate, tramo: "ida", destino: "Pinamar" }
+      });
+      assert.equal(idaTrip.response.status, 201);
+      const vueltaTrip = await request("/admin/viajes", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { auto: 3, fechaIda: returnDate, tramo: "vuelta", destino: "Pinamar" }
+      });
+      assert.equal(vueltaTrip.response.status, 201);
+
+      const idaStop = await request("/admin/viajes/" + idaTrip.data.id + "/paradas", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { paradas: [{ orden: 1, localidad: "Pinamar" }] }
+      });
+      const vueltaStop = await request("/admin/viajes/" + vueltaTrip.data.id + "/paradas", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { paradas: [{ orden: 1, localidad: "Pinamar" }] }
+      });
+      assert.equal(idaStop.response.status, 200);
+      assert.equal(vueltaStop.response.status, 200);
+
+      const roundTripBooking = await request("/reservas", {
+        method: "POST",
+        body: { destino: "Pinamar", zona: "Constitución", tipoContratacion: "butaca",
+          cantidadButacas: 1, butacasSeleccionadas: ["ci-return-seat"], fechaIda: roundTripDate,
+          fechaVuelta: returnDate, mascota: false, nombrePasajero: "Pasajero Ida y Vuelta CI",
+          telefonoPasajero: "5491100000001" }
+      });
+      assert.equal(roundTripBooking.response.status, 201);
+      const roundTripId = roundTripBooking.data.id;
+      const roundTripReview = await request("/admin/reservas/" + roundTripId + "/confirmar-recorrido-directo", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { motivo: "Prueba automatizada: revisión directa de la ida y la vuelta." }
+      });
+      assert.equal(roundTripReview.response.status, 200);
+
+      const idaAssignment = await request("/admin/reservas/" + roundTripId + "/asignacion", {
+        method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { viajeId: Number(idaTrip.data.id), paradaId: Number(idaStop.data.paradas[0].id), tramo: "ida" }
+      });
+      assert.equal(idaAssignment.response.status, 200);
+      const roundTripPrice = await request("/admin/reservas/" + roundTripId, {
+        method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { total: 90000, precioConfirmado: true }
+      });
+      assert.equal(roundTripPrice.response.status, 200);
+
+      const confirmMissingReturn = await request("/admin/reservas/" + roundTripId, {
+        method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf), body: { estado: "confirmada" }
+      });
+      assert.equal(confirmMissingReturn.response.status, 409);
+      const paymentMissingReturn = await request("/admin/reservas/" + roundTripId + "/solicitar-transferencia", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf), body: {}
+      });
+      assert.equal(paymentMissingReturn.response.status, 409);
+
+      const vueltaAssignment = await request("/admin/reservas/" + roundTripId + "/asignacion", {
+        method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { viajeId: Number(vueltaTrip.data.id), paradaId: Number(vueltaStop.data.paradas[0].id), tramo: "vuelta" }
+      });
+      assert.equal(vueltaAssignment.response.status, 200);
+      assert.equal(vueltaAssignment.data.viaje_vuelta_id, String(vueltaTrip.data.id));
+      const completeRoundTripPayment = await request("/admin/reservas/" + roundTripId + "/solicitar-transferencia", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf), body: {}
+      });
+      assert.equal(completeRoundTripPayment.response.status, 201);
+      assert.equal(completeRoundTripPayment.data.importe, 18000);
     } finally {
       await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
       await pool.end();
