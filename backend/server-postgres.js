@@ -591,6 +591,8 @@ app.post("/admin/reservas/:id/confirmar-recorrido-directo", requireAuth, require
 });
 
 app.get("/recorridos/consentimiento", async (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Referrer-Policy", "no-referrer");
   try {
     const token = req.query.token;
     if (typeof token !== "string" || token.length < 32 || token.length > 128) {
@@ -607,8 +609,6 @@ app.get("/recorridos/consentimiento", async (req, res, next) => {
     );
     if (!result.rowCount) return res.status(410).json({ error: "El enlace venció o ya fue utilizado" });
     const row = result.rows[0];
-    res.setHeader("Cache-Control", "no-store");
-    res.setHeader("Referrer-Policy", "no-referrer");
     res.json({
       estado: row.estado,
       destino: row.destino,
@@ -1099,6 +1099,8 @@ app.post("/admin/reservas/:id/solicitar-transferencia", requireAuth, requireRole
 });
 
 app.get("/pagos/detalle", async (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Referrer-Policy", "no-referrer");
   try {
     const token = req.query.token;
     if (typeof token !== "string" || token.length < 32 || token.length > 128) {
@@ -1115,8 +1117,6 @@ app.get("/pagos/detalle", async (req, res, next) => {
     );
     if (!result.rowCount) return res.status(410).json({ error: "El enlace de pago no es válido o venció" });
     // El enlace funciona como credencial temporal: nunca almacenar su respuesta en cachés.
-    res.setHeader("Cache-Control", "no-store");
-    res.setHeader("Referrer-Policy", "no-referrer");
     res.json(result.rows[0]);
   } catch (error) { next(error); }
 });
