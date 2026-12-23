@@ -110,6 +110,6 @@ La conexión actual de Render no muestra servicios para este proyecto. Este docu
 ### Política de privilegios de base de datos para staging
 
 - Se creó el rol `pc_staging_runtime` sólo en la rama Neon `puerta-costa-staging`, con acceso `read_write` limitado a la base `puerta_costa` y el esquema `public`.
-- Verificación de permisos en Neon: `USAGE=true`, `CREATE=false`; lectura/escritura en `reservas`, `pagos` y `comprobantes` confirmada. El control de arranque también exige permisos sobre todas las tablas y secuencias que usa la aplicación.
+- Verificación de permisos en Neon: `USAGE=true`, `CREATE=false`; lectura/escritura en las 14 tablas requeridas y `USAGE` en las 12 secuencias confirmados. El control de arranque también exige permisos sobre todas las tablas y secuencias que usa la aplicación.
 - No configurar el propietario de la base como `DATABASE_URL` de la aplicación. Las migraciones requieren privilegios DDL; deben aplicarse fuera del proceso web con una conexión de propietario/admin, y después arrancar la aplicación con `pc_staging_runtime`.
 - El secreto de conexión del rol se recupera desde Neon al configurar el servicio; no se guarda en Git ni se imprime en logs.
