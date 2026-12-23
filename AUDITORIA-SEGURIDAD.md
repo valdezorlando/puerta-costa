@@ -434,13 +434,25 @@ La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a a
 
 Esta sección reemplaza los estados operativos y cifras de rama anteriores, que permanecen sólo como histórico.
 
-- `main` conserva el commit `7de6f529c7db1b2b6fc353992a407c6379882be1`.
-- El commit de código actual validado por CI es `77ba254b89bcef6e0ed0aff8119af4c24a0e63c7`. Las actualizaciones documentales posteriores no cambian código de ejecución, migraciones, pruebas ni workflow.
-- GitHub Actions run [209](https://github.com/valdezorlando/puerta-costa/actions/runs/51251166449) finalizó `success`: instalación reproducible desde lockfile, `npm audit --omit=dev --audit-level=high` (0 vulnerabilidades), migraciones PostgreSQL ejecutadas dos veces e idempotentes, `npm run check` y `npm test` (32 aprobadas, 0 fallidas, 0 omitidas).
-- El limitador anterior almacenaba contadores por IP y ruta y no tenía un techo estricto de memoria ante muchas rutas distintas. Se sustituyó por `backend/rate-limit.js`: 12 solicitudes/minuto compartidas por el espacio `/auth`, 240 solicitudes/minuto compartidas para el resto de las rutas API por IP, ventana móvil fija de 60 segundos, cabecera `Retry-After` al responder 429 y almacenamiento acotado a 10.000 entradas con expulsión de la menos reciente.
-- El limitador sigue siendo local a cada proceso. Los contadores se pierden al reiniciar y no se comparten entre instancias. La expulsión por presión de capacidad puede reiniciar un contador; por lo tanto, esta defensa reduce abuso ordinario y crecimiento de memoria, pero no es una protección DDoS ni un limitador de identidad persistente. Antes de tráfico significativo o escalado horizontal, añadir protección de CDN/WAF o almacenamiento distribuido y probarla con IPs reales.
-- En Render, configurar `TRUST_PROXY=true` sólo al confirmar que el servicio está detrás del proxy confiable esperado por la aplicación (un salto). Revisar que las IPs de cliente observadas sean correctas; una cadena de proxy distinta exige revisar la configuración.
-- La consulta de rulesets del repositorio devuelve una lista vacía. La lectura directa de Branch protection para `main` respondió 403 por permisos de la integración; su estado exacto debe confirmarse desde GitHub Settings. No activar bypass ni hacer pushes directos.
+### Verificación de código más reciente
+- Commit de código validado por CI: `dee032048e86915f76c8be18bde5ce338f8ae14c`.
+- GitHub Actions run [212](https://github.com/valdezorlando/puerta-costa/actions/runs/51251471238): `success`.
+- `npm audit --omit=dev --audit-level=high`: 0 vulnerabilidades.
+- Migraciones PostgreSQL aplicadas dos veces e idempotentes.
+- `npm run check`: correcto.
+- `npm test`: 36 aprobadas, 0 fallidas, 0 omitidas.
+- Las pruebas nuevas cubren el limitador acotado (ventana, límites separados para auth/general, `Retry-After`, expulsión de la entrada menos reciente y validación de configuración) y un control estático de rutas Express.
+- La inspección detecta 42 declaraciones de rutas: 20 administrativas y 4 de chofer. Todas las administrativas exigen sesión y rol admin; todas las de chofer, sesión y rol chofer; todas las mutaciones de ambos grupos exigen además CSRF. La nueva prueba automatiza estas condiciones para evitar regresiones.
+
+### Limitador de solicitudes
+- El limitador anterior almacenaba contadores por IP y ruta y no tenía un techo estricto de memoria ante muchas rutas distintas. Se sustituyó por `backend/rate-limit.js`: 12 solicitudes/minuto compartidas por el espacio `/auth`, 240 solicitudes/minuto compartidas para el resto de las rutas API por IP, ventana de 60 segundos, cabecera `Retry-After` al responder 429 y almacenamiento acotado a 10.000 entradas con expulsión de la menos reciente.
+- Sigue siendo local a cada proceso. Los contadores se pierden al reiniciar y no se comparten entre instancias. La expulsión por presión de capacidad puede reiniciar un contador; por lo tanto, reduce abuso ordinario y crecimiento de memoria, pero no es protección DDoS ni limitador de identidad persistente. Antes de tráfico significativo o escalado horizontal, añadir CDN/WAF o almacenamiento distribuido y probar con IPs reales.
+
+### Estado de repositorio y operación
+- `main` conserva el commit `7de6f529c7db1b2b6fc353992a407c6379882be1`. El commit de código candidato validado arriba es independiente; no se hizo merge ni se modificó `main`.
+- Los cambios posteriores a ese commit de código son exclusivamente documentales; no alteran código de ejecución, migraciones, pruebas ni workflow.
+- La consulta actual de rulesets devuelve una lista vacía. La lectura directa de Branch protection para `main` respondió 403 por permisos de la integración; su estado exacto debe confirmarse desde GitHub Settings antes de aceptar un PR.
 - Render sigue devolviendo una lista vacía de servicios en el workspace conectado. No hay staging desplegado ni verificable desde esta conexión.
+- En Render, configurar `TRUST_PROXY=true` sólo al confirmar que el servicio está detrás del proxy confiable esperado por la aplicación (un salto). Revisar que las IPs cliente observadas sean correctas; una cadena de proxy distinta exige revisar la configuración.
 - Permanecen pendientes de validación real: conexión TLS a Neon, variables secretas y Basic Auth de staging, clave ORS y pruebas de recorridos con coordenadas autorizadas, DNS/certificado/cabeceras del dominio, pruebas desde navegador, backups/restauración y permisos del administrador inicial.
 - Mercado Pago continúa deshabilitado. No cargar `MP_ACCESS_TOKEN`, aceptar pagos reales, modificar DNS, publicar ni fusionar hasta completar staging y revisión focalizada de la diferencia con `main`.
