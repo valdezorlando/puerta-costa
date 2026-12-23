@@ -456,3 +456,37 @@ Esta sección reemplaza los estados operativos y cifras de rama anteriores, que 
 - En Render, configurar `TRUST_PROXY=true` sólo al confirmar que el servicio está detrás del proxy confiable esperado por la aplicación (un salto). Revisar que las IPs cliente observadas sean correctas; una cadena de proxy distinta exige revisar la configuración.
 - Permanecen pendientes de validación real: conexión TLS a Neon, variables secretas y Basic Auth de staging, clave ORS y pruebas de recorridos con coordenadas autorizadas, DNS/certificado/cabeceras del dominio, pruebas desde navegador, backups/restauración y permisos del administrador inicial.
 - Mercado Pago continúa deshabilitado. No cargar `MP_ACCESS_TOKEN`, aceptar pagos reales, modificar DNS, publicar ni fusionar hasta completar staging y revisión focalizada de la diferencia con `main`.
+
+
+## Validación aislada de staging y endurecimiento operativo — 23/12/2026
+
+### Neon — ambiente de prueba
+- Proyecto Neon existente: `Puerta Costa` (PostgreSQL 17, región `aws-sa-east-1`). No se creó un segundo proyecto porque Neon rechazó el alta en la organización Free.
+- Rama de staging `puerta-costa-staging` creada como hija de `migration-test`; la inspección confirmó cero filas en reservas, usuarios, sesiones, pagos, comprobantes, reseñas, viajes, paradas y ubicaciones.
+- Las 16 migraciones (001–016) aparecen aplicadas en staging. El mismo inventario de tablas/migraciones se verificó en una rama de recuperación.
+- Rama `puerta-costa-restore-check` creada mediante recuperación temporal/PITR desde un timestamp de staging; ambas ramas quedaron `ready` y conservaron el esquema/migraciones y las tablas sensibles vacías. Esto valida recuperación PITR por rama, **no** una restauración desde snapshot manual ni un ciclo `pg_dump/pg_restore`.
+- Neon Free no permitió proteger ramas ni crear snapshots manuales desde la rama hija. Ambas ramas de prueba siguen sin protección de rama nativa; no se debe tratarlas como copias independientes inmutables.
+
+### Rol de ejecución restringido
+- Se creó `pc_staging_runtime` sólo en la rama `puerta-costa-staging`, con `read_write` sobre la base `puerta_costa` y el esquema `public`.
+- Verificado en Neon: permiso `USAGE` de esquema, sin permiso `CREATE`; lectura/escritura en las 14 tablas requeridas y permiso `USAGE` en las 12 secuencias. La aplicación no debe conectarse como propietario ni administrador.
+- Las migraciones DDL se aplican por separado con un rol privilegiado, nunca usando `pc_staging_runtime` en el proceso web.
+
+### Control de arranque del staging
+- Se añadió `backend/staging-smoke.js` y el comando `npm run staging:smoke`. La configuración documentada de Render lo ejecuta antes de iniciar el servidor.
+- El smoke check exige entorno staging, HTTPS/origen permitido, contraseñas Basic Auth, política TLS con validación de certificado, conexión PostgreSQL realmente cifrada (`pg_stat_ssl`), base y rol esperados, ausencia de permiso CREATE, privilegios requeridos, las 16 migraciones y las 14 tablas.
+- Cuando exista `ORS_API_KEY`, el smoke check prueba una ruta entre puntos públicos de Buenos Aires; no adjunta nombres, teléfonos, direcciones ni identificadores de reservas. Con `STAGING_REQUIRE_ORS=true`, la falta de clave hace fallar el arranque.
+- Se corrigió el orden de middleware para que los intentos fallidos de Basic Auth del staging compartan el bucket de autenticación del limitador (12/minuto/IP) y no queden fuera por ocurrir antes de la API. Se añadieron pruebas unitarias y una prueba estática de orden.
+
+### CI más reciente
+- GitHub Actions run [230](https://github.com/valdezorlando/puerta-costa/actions/runs/51255261869), commit `980d06c4df2f310045da35d4663b81ceba56bd0d`: `success`.
+- GitHub Actions run [231](https://github.com/valdezorlando/puerta-costa/actions/runs/51255268720), commit documental `35dbf59380935bd50f2b8e149fd47110a1a9baad`: `success`.
+- En ambos: `npm audit --omit=dev --audit-level=high` encontró 0 vulnerabilidades; las migraciones se aplicaron dos veces; `npm run check` pasó; `npm test` reportó 38 aprobadas y 0 fallidas.
+
+### Bloqueo externo y límites que permanecen
+- La creación del servicio Render independiente respondió `402 billing_suspended`; la lista de servicios del workspace sigue vacía. **No hay servicio de staging desplegado**.
+- Por esa razón, aún no se verificaron desde la aplicación en Render: handshake TLS real contra Neon, Basic Auth en navegador, cookies Secure, cabeceras/HSTS/CSP sobre HTTP real, navegación de páginas y paneles, flujo completo con datos ficticios ni ORS con clave real.
+- La consulta MCP de Neon no sustituye el handshake TLS de la aplicación; la verificación definitiva es el smoke check al conectarse desde el servicio.
+- No se completó una copia lógica `pg_dump/pg_restore` ni un snapshot manual. La recuperación PITR por rama sí se comprobó.
+- Para continuar: regularizar la facturación de Render; crear el servicio de staging en `security/audit-hardening`; cargar los secretos directamente en Render (DATABASE_URL del rol restringido, Basic Auth y token bootstrap temporal; ORS sólo cuando se vaya a probar); ejecutar el smoke check, retirar el token bootstrap después de crear admin y realizar la matriz de pruebas desde navegador.
+- `main` de GitHub conserva `7de6f529c7db1b2b6fc353992a407c6379882be1`. La rama candidata está 364 commits por delante y 0 detrás; no integrar ese historial completo. No se hizo merge, deploy de producción ni cambio DNS. Mercado Pago continúa deshabilitado.
