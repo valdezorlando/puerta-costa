@@ -36,7 +36,7 @@ test("static bundle is allowlisted and excludes backend and private project file
 });
 
 test("Worker binds request-scoped PostgreSQL and protected static assets", () => {
-  assert.match(worker, /withRequestClient\(env\.HYPERDRIVE\.connectionString/);
+  assert.match(worker, /const connectionString = env\.HYPERDRIVE\.connectionString/);\n  assert.match(worker, /withRequestClient\(connectionString/);
   assert.match(worker, /handleAsNodeRequest\(PORT, request\)/);
   assert.match(worker, /setStaticAssetsBinding\(env\.ASSETS\)/);
   assert.match(worker, /process\.env\.APP_STAGE = "staging"/);
