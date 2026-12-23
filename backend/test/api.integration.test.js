@@ -57,6 +57,23 @@ if (!process.env.DATABASE_URL) {
       assert.equal(lockedAdmin.status, 401);
       assert.match(lockedAdmin.headers.get("www-authenticate") || "", /^Basic realm=/);
 
+      // El servidor sólo debe publicar los recursos explícitamente autorizados.
+      const publicIndex = await request("/");
+      assert.equal(publicIndex.response.status, 200);
+      const publicImage = await request("/imagenes/San%20Clemente.jpeg");
+      assert.equal(publicImage.response.status, 200);
+      for (const privatePath of [
+        "/AUDITORIA-SEGURIDAD.md",
+        "/ASISTENTE-PUERTA-COSTA.md",
+        "/backend/db.js",
+        "/backend/migrations/001_initial_schema.sql",
+        "/imagenes/about.txt",
+        "/admin%20(1).html"
+      ]) {
+        const privateFile = await request(privatePath);
+        assert.equal(privateFile.response.status, 404, privatePath);
+      }
+
       const health = await request("/health");
       assert.equal(health.response.status, 200);
       assert.equal(health.data.storage, "postgresql");
