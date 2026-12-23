@@ -255,15 +255,15 @@ app.post("/reservas", async (req, res, next) => {
        (id, creado_en, auto, zona, destino, tipo_contratacion, cantidad_butacas,
         butacas_seleccionadas, fecha_ida, fecha_vuelta, mascota, total,
         nombre_pasajero, telefono_pasajero, direccion_origen, lat_origen, lng_origen,
-        direccion_destino, lat_destino, lng_destino, estado_reserva, precio_confirmado)
+        direccion_destino, lat_destino, lng_destino, estado_reserva, precio_confirmado, extras)
        VALUES ($1, NOW()::text, NULL, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, NULL,
-        $10, $11, $12, $13, $14, $15, $16, $17, 'solicitud', FALSE)
+        $10, $11, $12, $13, $14, $15, $16, $17, 'solicitud', FALSE, $18::jsonb)
        RETURNING id, estado_reserva`,
       [id, booking.zona, booking.destino, booking.tipoContratacion, booking.cantidadButacas,
         JSON.stringify(booking.butacasSeleccionadas), booking.fechaIda, booking.fechaVuelta,
         booking.mascota, booking.nombrePasajero, booking.telefonoPasajero,
         booking.direccionOrigen, booking.latOrigen, booking.lngOrigen,
-        booking.direccionDestino, booking.latDestino, booking.lngDestino]
+        booking.direccionDestino, booking.latDestino, booking.lngDestino, JSON.stringify(booking.extras)]
     );
     res.status(201).json({
       id: created.rows[0].id,
@@ -287,7 +287,7 @@ app.get("/admin/reservas", requireAuth, requireRole("admin"), async (req, res, n
         fecha_vuelta AS "fechaVuelta", mascota, total, nombre_pasajero AS "nombrePasajero",
         telefono_pasajero AS "telefonoPasajero", direccion_origen AS "direccionOrigen",
         direccion_destino AS "direccionDestino", lat_origen AS "latOrigen", lng_origen AS "lngOrigen",
-        lat_destino AS "latDestino", lng_destino AS "lngDestino",
+        lat_destino AS "latDestino", lng_destino AS "lngDestino", extras,
         auto_vuelta AS "autoVuelta", viaje_id AS "viajeId", viaje_vuelta_id AS "viajeVueltaId",
         estado_reserva AS estado, precio_confirmado AS "precioConfirmado"
        FROM reservas ORDER BY creado_en DESC NULLS LAST LIMIT 500`
