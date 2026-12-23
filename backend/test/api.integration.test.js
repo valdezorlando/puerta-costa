@@ -77,6 +77,10 @@ if (!process.env.DATABASE_URL) {
       const health = await request("/health");
       assert.equal(health.response.status, 200);
       assert.equal(health.data.storage, "postgresql");
+      const cspReportOnly = health.response.headers.get("content-security-policy-report-only") || "";
+      assert.match(cspReportOnly, /default-src 'self'/);
+      assert.match(cspReportOnly, /script-src 'self' https:\/\/unpkg\\.com/);
+      assert.match(cspReportOnly, /connect-src 'self' https:\/\/nominatim\\.openstreetmap\\.org/);
 
       for (const path of ["/admin/reservas", "/admin/flota", "/admin/pagos", "/admin/resenas", "/admin/ubicaciones", "/chofer/me"]) {
         const denied = await request(path);
