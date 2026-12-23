@@ -20,6 +20,10 @@ on:
       - cloudflare/zero-cost-staging
     paths:
       - "backend/**"
+      - "worker.mjs"
+      - "wrangler.jsonc"
+      - ".assetsignore"
+      - "*.mjs"
       - "*.js"
       - "*.html"
       - "*.css"
