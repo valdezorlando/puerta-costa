@@ -191,6 +191,13 @@ jobs:
           echo "Public reviews response: $REVIEWS"
           printf '%s' "$REVIEWS" > /tmp/puerta-costa-reviews.json
           jq -e 'type == "array" and all(.[]; (.puntaje | type == "number") and .puntaje >= 1 and .puntaje <= 5 and (.comentario | type == "string"))' /tmp/puerta-costa-reviews.json >/dev/null
+          RESERVATION_STATUS=$(curl -sS -o /tmp/puerta-costa-reservation.json -w '%{http_code}' -H "Content-Type: application/json" -d '{"zona":"capital federal","destino":"Pinamar","tipoContratacion":"exclusivo","cantidadButacas":0,"butacasSeleccionadas":[],"fechaIda":"2027-01-15","fechaVuelta":null,"mascota":false,"extras":{},"nombrePasajero":"Pasajero CI","telefonoPasajero":""}' http://127.0.0.1:8787/reservas)
+          echo "Public reservation status: $RESERVATION_STATUS"
+          test "$RESERVATION_STATUS" = "201"
+          jq -e '.estado == "solicitud" and (.id | tostring | length > 0)' /tmp/puerta-costa-reservation.json >/dev/null
+          RESERVATION_COUNT=$(PGPASSWORD=worker-ci-runtime-password-2026 psql -h 127.0.0.1 -U pc_staging_runtime -d puerta_costa_worker_test -Atqc "SELECT COUNT(*) FROM reservas WHERE nombre_pasajero='Pasajero CI' AND telefono_pasajero IS NULL AND estado_reserva='solicitud'")
+          test "$RESERVATION_COUNT" = "1"
+          echo "Public reservation insert and optional WhatsApp persistence: OK"
           BOOTSTRAP_STATUS=$(curl -sS -o /tmp/puerta-costa-bootstrap.json -w '%{http_code}' -u "$BASIC_USER:$BASIC_PASSWORD" -H "Content-Type: application/json" -H "X-Bootstrap-Token: $BOOTSTRAP_TOKEN" -d "{\"username\":\"ci-admin\",\"password\":\"$BOOTSTRAP_PASSWORD\"}" http://127.0.0.1:8787/auth/bootstrap)
           echo "Admin bootstrap status: $BOOTSTRAP_STATUS"
           test "$BOOTSTRAP_STATUS" = "201"
