@@ -763,6 +763,155 @@ app.post("/admin/resenas/:id/respuesta", requireAuth, requireRole("admin"), requ
   } catch (error) { next(error); }
 });
 
+
+app.post("/admin/reservas/:id/solicitar-transferencia", requireAuth, requireRole("admin"), requireCsrf, async (req, res, next) => {
+  try {
+    const baseUrl = process.env.PUBLIC_BASE_URL;
+    if (!baseUrl || !/^https:\/\//i.test(baseUrl)) {
+      return res.status(503).json({ error: "Falta configurar PUBLIC_BASE_URL mediante HTTPS" });
+    }
+    const result = await withTransaction(async (client) => {
+      const reservation = await client.query(
+        "SELECT id, total, precio_confirmado, estado_reserva, viaje_id, viaje_vuelta_id FROM reservas WHERE id=$1 FOR UPDATE",
+        [req.params.id]
+      );
+      if (!reservation.rowCount) { const error = new Error("Reserva no encontrada"); error.status = 404; throw error; }
+      const r = reservation.rows[0];
+      if (!r.total || !r.precio_confirmado || r.estado_reserva !== "pendiente_confirmacion" || (!r.viaje_id && !r.viaje_vuelta_id)) {
+        const error = new Error("Antes de solicitar la transferencia, asigná la salida y confirmá el precio"); error.status = 409; throw error;
+      }
+      const amount = Math.round(Number(r.total) * 20) / 100;
+      if (!Number.isFinite(amount) || amount <= 0) { const error = new Error("El importe de la seña no es válido"); error.status = 409; throw error; }
+      const payment = await client.query(
+        "INSERT INTO pagos (reserva_id, metodo, estado, importe, alias_destino) VALUES ($1,'transferencia','pendiente_revision',$2,'envara2027') RETURNING id, importe, alias_destino",
+        [r.id, amount]
+      );
+      const token = crypto.randomBytes(32).toString("base64url");
+      await client.query(
+        "INSERT INTO pagos_invitaciones (pago_id, token_hash, expira_en) VALUES ($1,$2,NOW()+INTERVAL '48 hours')",
+        [payment.rows[0].id, sha256(token)]
+      );
+      return { ...payment.rows[0], token };
+    });
+    res.status(201).json({
+      pagoId: result.id,
+      importe: Number(result.importe),
+      alias: result.alias_destino,
+      venceEn: "48 horas",
+      enlace: baseUrl.replace(/\/$/, "") + "/pagar.html?token=" + encodeURIComponent(result.token)
+    });
+  } catch (error) { next(error); }
+});
+
+app.post("/pagos/comprobante",
+  express.raw({ type: ["image/jpeg", "image/png", "application/pdf"], limit: "5mb" }),
+  async (req, res, next) => {
+    try {
+      const token = req.get("x-upload-token");
+      const mime = req.get("content-type");
+      const bytes = req.body;
+      if (!Buffer.isBuffer(bytes) || bytes.length < 1 || bytes.length > 5 * 1024 * 1024) {
+        return res.status(400).json({ error: "Adjuntá un archivo de hasta 5 MiB" });
+      }
+      const validMagic =
+        (mime === "application/pdf" && bytes.subarray(0,5).toString() === "%PDF-") ||
+        (mime === "image/png" && bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) ||
+        (mime === "image/jpeg" && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff);
+      if (!validMagic) return res.status(415).json({ error: "El archivo no coincide con un PDF, PNG o JPEG válido" });
+      if (typeof token !== "string" || token.length < 32 || token.length > 128) {
+        return res.status(410).json({ error: "El enlace de pago no es válido o venció" });
+      }
+      const rawName = req.get("x-file-name") || "comprobante";
+      const fileName = rawName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0,100) || "comprobante";
+      const hash = crypto.createHash("sha256").update(bytes).digest("hex");
+      const saved = await withTransaction(async (client) => {
+        const invitation = await client.query(
+          \`SELECT i.id, i.usado_en, i.expira_en, p.id AS pago_id, p.estado
+           FROM pagos_invitaciones i JOIN pagos p ON p.id=i.pago_id
+           WHERE i.token_hash=$1 FOR UPDATE OF i,p\`,
+          [sha256(token)]
+        );
+        if (!invitation.rowCount || invitation.rows[0].usado_en ||
+            new Date(invitation.rows[0].expira_en) <= new Date() ||
+            invitation.rows[0].estado !== "pendiente_revision") {
+          const error = new Error("El enlace de pago no es válido, venció o ya fue utilizado"); error.status = 410; throw error;
+        }
+        const exists = await client.query("SELECT 1 FROM comprobantes WHERE pago_id=$1", [invitation.rows[0].pago_id]);
+        if (exists.rowCount) { const error = new Error("Ya se recibió un comprobante para este pago"); error.status = 409; throw error; }
+        const receipt = await client.query(
+          \`INSERT INTO comprobantes (pago_id,nombre_archivo,mime_type,contenido,sha256,tamano_bytes)
+           VALUES ($1,$2,$3,$4,$5,$6) RETURNING id\`,
+          [invitation.rows[0].pago_id, fileName, mime, bytes, hash, bytes.length]
+        );
+        await client.query(
+          "UPDATE pagos SET comprobante_key=$1, enviado_en=NOW() WHERE id=$2",
+          ["db:" + receipt.rows[0].id, invitation.rows[0].pago_id]
+        );
+        await client.query("UPDATE pagos_invitaciones SET usado_en=NOW() WHERE id=$1", [invitation.rows[0].id]);
+        return invitation.rows[0].pago_id;
+      });
+      res.status(201).json({ ok: true, pagoId: saved, mensaje: "Comprobante recibido. El pago queda pendiente de verificación administrativa." });
+    } catch (error) { next(error); }
+  }
+);
+
+app.get("/admin/pagos", requireAuth, requireRole("admin"), async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      \`SELECT p.id, p.reserva_id AS "reservaId", p.importe, p.estado, p.alias_destino AS alias,
+        p.referencia_transferencia AS referencia, p.enviado_en AS "enviadoEn",
+        c.id AS "comprobanteId", c.nombre_archivo AS "nombreArchivo",
+        c.mime_type AS "mimeType", c.tamano_bytes AS "tamanoBytes"
+       FROM pagos p LEFT JOIN comprobantes c ON c.pago_id=p.id
+       ORDER BY p.creado_en DESC LIMIT 300\`
+    );
+    res.json(result.rows);
+  } catch (error) { next(error); }
+});
+
+app.get("/admin/pagos/:id/comprobante", requireAuth, requireRole("admin"), async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      "SELECT nombre_archivo,mime_type,contenido FROM comprobantes WHERE pago_id=$1",
+      [req.params.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: "Comprobante no encontrado" });
+    const file = result.rows[0];
+    res.setHeader("Content-Type", file.mime_type);
+    res.setHeader("Content-Disposition", "attachment; filename=\"" + file.nombre_archivo.replace(/[^a-zA-Z0-9._-]/g,"_") + "\"");
+    res.setHeader("Cache-Control", "private, no-store");
+    res.send(file.contenido);
+  } catch (error) { next(error); }
+});
+
+app.post("/admin/pagos/:id/revision", requireAuth, requireRole("admin"), requireCsrf, async (req, res, next) => {
+  try {
+    const { estado, motivo } = req.body || {};
+    if (!["aprobado", "rechazado"].includes(estado) ||
+        (estado === "rechazado" && (typeof motivo !== "string" || !motivo.trim() || motivo.length > 500))) {
+      return res.status(400).json({ error: "Estado o motivo de revisión inválido" });
+    }
+    const result = await withTransaction(async (client) => {
+      const payment = await client.query(
+        "SELECT id, estado, enviado_en FROM pagos WHERE id=$1 FOR UPDATE",
+        [req.params.id]
+      );
+      if (!payment.rowCount || !payment.rows[0].enviado_en) {
+        const error = new Error("No hay un comprobante recibido para revisar"); error.status = 409; throw error;
+      }
+      const receipt = await client.query("SELECT 1 FROM comprobantes WHERE pago_id=$1", [req.params.id]);
+      if (!receipt.rowCount) { const error = new Error("No se encontró el archivo del comprobante"); error.status = 409; throw error; }
+      if (payment.rows[0].estado !== "pendiente_revision") { const error = new Error("Este pago ya fue revisado"); error.status = 409; throw error; }
+      const updated = await client.query(
+        "UPDATE pagos SET estado=$1, revisado_por=$2, revisado_en=NOW(), motivo_revision=$3 WHERE id=$4 RETURNING id, reserva_id AS \\"reservaId\\", estado",
+        [estado, req.auth.user.id, estado === "rechazado" ? motivo.trim() : null, req.params.id]
+      );
+      return updated.rows[0];
+    });
+    res.json({ ...result, mensaje: estado === "aprobado" ? "Pago aprobado. Administración todavía debe confirmar la reserva." : "Pago rechazado; podés emitir una nueva solicitud de transferencia." });
+  } catch (error) { next(error); }
+});
+
 // Los pagos quedan cerrados hasta completar la carga segura de comprobantes y la revisión humana.
 app.post("/crear-pago", (req, res) => res.status(503).json({
   error: "Mercado Pago está deshabilitado. El pago por transferencia se habilitará cuando esté listo el circuito seguro de comprobantes y aprobación."
