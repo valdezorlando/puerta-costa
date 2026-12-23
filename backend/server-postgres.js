@@ -628,7 +628,7 @@ app.post("/admin/reservas/:id/evaluar-recorrido", requireAuth, requireRole("admi
           desvio_respuesta_en=NULL WHERE id=$2`,
         [assessment.extraMinutes, req.params.id]
       );
-      return res.json({ ...assessment, estado: "no_requerido", mensaje: "El desvío calculado no alcanza el umbral de 15 minutos." });
+      return res.json({ ...assessment, estado: "no_requerido", mensaje: "El desvío calculado no alcanza el umbral configurado de " + thresholdMinutes + " minutos." });
     }
     const baseUrl = process.env.PUBLIC_BASE_URL;
     if (!baseUrl || !/^https:\/\//i.test(baseUrl)) {
