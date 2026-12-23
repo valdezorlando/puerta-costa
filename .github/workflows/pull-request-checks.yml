@@ -104,8 +104,10 @@ jobs:
         run: |
           BASIC_PASSWORD="worker-ci-stage-password-with-more-than-24-chars"
           BOOTSTRAP_TOKEN="worker-ci-bootstrap-token-never-use-outside-ci"
+          BOOTSTRAP_PASSWORD="Worker-CI-admin-password-with-more-than-12-chars"
           echo "::add-mask::$BASIC_PASSWORD"
           echo "::add-mask::$BOOTSTRAP_TOKEN"
+          echo "::add-mask::$BOOTSTRAP_PASSWORD"
           cat > ../.dev.vars <<EOF
           STAGING_BASIC_PASSWORD=$BASIC_PASSWORD
           ADMIN_BOOTSTRAP_TOKEN=$BOOTSTRAP_TOKEN
@@ -143,6 +145,11 @@ jobs:
           curl -fsSI -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/opinar.html | tr -d '\r' | grep -qi 'referrer-policy: no-referrer'
           REVIEWS=$(curl -fsS -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/resenas)
           test "$REVIEWS" = "[]"
+          BOOTSTRAP_STATUS=$(curl -sS -o /tmp/puerta-costa-bootstrap.json -w '%{http_code}' -u "$BASIC_USER:$BASIC_PASSWORD" -H "Content-Type: application/json" -H "X-Bootstrap-Token: $BOOTSTRAP_TOKEN" -d "{\\"username\\":\\"ci-admin\\",\\"password\\":\\"$BOOTSTRAP_PASSWORD\\"}" http://127.0.0.1:8787/auth/bootstrap)
+          test "$BOOTSTRAP_STATUS" = "201"
+          LOGIN_STATUS=$(curl -sS -o /tmp/puerta-costa-login.json -w '%{http_code}' -u "$BASIC_USER:$BASIC_PASSWORD" -H "Content-Type: application/json" -d "{\\"username\\":\\"ci-admin\\",\\"password\\":\\"$BOOTSTRAP_PASSWORD\\"}" http://127.0.0.1:8787/auth/login)
+          test "$LOGIN_STATUS" = "200"
+          grep -q '"rol":"admin"' /tmp/puerta-costa-login.json
           BACKEND_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/backend/server-postgres.js)
           test "$BACKEND_STATUS" = "404"
           PRIVATE_TEXT_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/imagenes/about.txt)
