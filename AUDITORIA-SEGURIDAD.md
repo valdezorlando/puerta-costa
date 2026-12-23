@@ -330,3 +330,7 @@ La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a a
 - Se mantiene el contenido, orden de campos y mensajes del flujo de reserva; los valores externos se presentan como texto, no como HTML ejecutable.
 - Verificación: npm run check valida sintaxis; en staging completar una reserva válida y otra rechazada, comprobando que los mensajes se muestren y que una cadena HTML recibida como error se vea como texto literal. La revisión estática debe confirmar que app.js no conserva innerHTML para esos mensajes.
 - Se amplió el filtro paths del workflow para que los cambios en app.js, otros scripts frontend y estilos también disparen CI.
+### P2 — regresiones DOM seguras vigiladas en CI
+- Se incorporó backend/test/frontend-security.test.js. La prueba analiza todos los scripts frontend y falla si reaparecen innerHTML, outerHTML, insertAdjacentHTML o document.write; también falla si una página vuelve a incorporar atributos de eventos inline.
+- package.json incluye la sintaxis de esta prueba en npm run check; npm test la ejecuta automáticamente por el descubrimiento de node --test.
+- Verificación: GitHub Actions debe mostrar las nuevas dos pruebas aprobadas junto con la suite HTTP y de dominio.
