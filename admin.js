@@ -18,6 +18,7 @@ async function loadPanel() {
   csrfToken = (await api("/auth/csrf")).csrfToken;
   $("login").hidden = true; $("panel").hidden = false; $("salir").hidden = false;
   await loadFleet();
+  await loadPayments();
   await Promise.all([loadReservations(), loadReviews()]);
 }
 
@@ -45,7 +46,7 @@ async function loadReservations() {
     const tr=document.createElement("tr");
     cell(tr,"#"+item.id);
     cell(tr,(item.nombrePasajero || "Pasajero")+" · "+(item.telefonoPasajero || ""));
-    cell(tr,[item.zona,item.destino,item.fechaIda,item.tipoContratacion].filter(Boolean).join(" → "));
+    cell(tr,[item.zona,item.destino,item.fechaIda,item.fechaVuelta,item.tipoContratacion].filter(Boolean).join(" → "));
     cell(tr,item.estado);
     cell(tr,item.total ? "$"+item.total : "A cotizar");
     const actionCell=document.createElement("td");
@@ -57,13 +58,54 @@ async function loadReservations() {
     } else {
       addAssignmentControl(actionCell,item,"ida",item.fechaIda,item.viajeId);
       if(item.fechaVuelta) addAssignmentControl(actionCell,item,"vuelta",item.fechaVuelta,item.viajeVueltaId);
-      else if(item.viajeVueltaId) addAssignmentControl(actionCell,item,"vuelta",null,item.viajeVueltaId);
+      if(item.estado==="pendiente_confirmacion"){
+        const related=(window.payments||[]).filter(p=>String(p.reservaId)===String(item.id));
+        const latest=related[0];
+        if(!related.length){
+          const price=document.createElement("input");price.type="number";price.min="1";price.step="0.01";price.placeholder="Precio total ARS";price.value=item.total||"";price.style.width="130px";actionCell.appendChild(price);
+          const save=document.createElement("button");save.textContent="Guardar precio";save.onclick=async()=>{try{await api("/admin/reservas/"+item.id,{method:"PATCH",body:JSON.stringify({total:Number(price.value),precioConfirmado:true})});await loadReservations();status("Precio confirmado por administración.","success");}catch(e){status(e.message,"error");}};actionCell.appendChild(save);
+        }
+        if(item.precioConfirmado && latest && latest.estado==="aprobado"){
+          const confirm=document.createElement("button");confirm.textContent="Confirmar reserva";confirm.onclick=async()=>{try{await api("/admin/reservas/"+item.id,{method:"PATCH",body:JSON.stringify({estado:"confirmada"})});await loadReservations();status("Reserva confirmada. Ya puede incluirse en la salida.","success");}catch(e){status(e.message,"error");}};actionCell.appendChild(confirm);
+        } else if(item.precioConfirmado && latest && latest.estado==="pendiente_revision" && latest.comprobanteId){
+          const wait=document.createElement("span");wait.textContent="Comprobante recibido: pendiente de revisión";actionCell.appendChild(wait);
+        } else if(item.precioConfirmado){
+          const transfer=document.createElement("button");transfer.textContent=latest&&latest.estado==="pendiente_revision"?"Renovar enlace de transferencia":"Solicitar transferencia";
+          transfer.onclick=async()=>{try{const result=await api("/admin/reservas/"+item.id+"/solicitar-transferencia",{method:"POST",body:"{}"});const link=document.createElement("a");link.href=result.enlace;link.target="_blank";link.rel="noopener";link.textContent="Abrir pago · $"+Number(result.importe).toLocaleString("es-AR")+" · alias "+result.alias;actionCell.appendChild(link);status("Enlace de pago creado. Compartilo sólo con el pasajero de esta reserva.","success");await loadPayments();}catch(e){status(e.message,"error");}};
+          actionCell.appendChild(transfer);
+        }
+      }
     }
     tr.appendChild(actionCell);
     body.appendChild(tr);
   }
   if (!rows.length) { const tr=document.createElement("tr"); cell(tr,"Todavía no hay solicitudes"); body.appendChild(tr); }
 }
+
+async function loadPayments() {
+  const rows=await api("/admin/pagos");
+  window.payments=rows;
+  const root=$("pagos");root.replaceChildren();
+  if(!rows.length){root.textContent="Todavía no hay transferencias.";return;}
+  for(const payment of rows){
+    const card=document.createElement("article");card.style.cssText="border:1px solid #e1e8e7;border-radius:9px;padding:12px;margin:10px 0";
+    const heading=document.createElement("p");heading.textContent="Pago #"+payment.id+" · Reserva #"+payment.reservaId+" · $"+Number(payment.importe).toLocaleString("es-AR")+" · "+payment.estado+" · alias "+payment.alias;card.appendChild(heading);
+    if(payment.comprobanteId){
+      const link=document.createElement("a");link.href="/admin/pagos/"+payment.id+"/comprobante";link.textContent="Descargar comprobante";link.target="_blank";link.rel="noopener";card.appendChild(link);
+    }else{
+      const waiting=document.createElement("p");waiting.textContent="Esperando que el pasajero adjunte el comprobante.";card.appendChild(waiting);
+    }
+    if(payment.estado==="pendiente_revision"&&payment.comprobanteId){
+      const approve=document.createElement("button");approve.textContent="Aprobar pago";
+      approve.onclick=async()=>{try{await api("/admin/pagos/"+payment.id+"/revision",{method:"POST",body:JSON.stringify({estado:"aprobado"})});await loadPayments();await loadReservations();status("Pago aprobado. Confirmá la reserva por separado.","success");}catch(e){status(e.message,"error");}};card.appendChild(approve);
+      const reason=document.createElement("input");reason.placeholder="Motivo si rechazás";reason.maxLength=500;card.appendChild(reason);
+      const reject=document.createElement("button");reject.textContent="Rechazar pago";reject.className="secundario";
+      reject.onclick=async()=>{try{await api("/admin/pagos/"+payment.id+"/revision",{method:"POST",body:JSON.stringify({estado:"rechazado",motivo:reason.value})});await loadPayments();await loadReservations();status("Pago rechazado. Se puede emitir otra solicitud.","success");}catch(e){status(e.message,"error");}};card.appendChild(reject);
+    }
+    root.appendChild(card);
+  }
+}
+
 async function loadReviews() {
   const rows = await api("/admin/resenas?estado=pendiente");
   const root=$("resenas"); root.replaceChildren();
