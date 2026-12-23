@@ -37,7 +37,7 @@ No configurar `MP_ACCESS_TOKEN`: Mercado Pago permanece deshabilitado. El primer
 ## Inicialización
 
 1. Configurar `DATABASE_URL` apuntando a `migration-test`.
-2. Ejecutar `npm run migrate` y verificar las catorce migraciones.
+2. Ejecutar `npm run migrate` y verificar las dieciséis migraciones.
 3. Configurar temporalmente `ADMIN_BOOTSTRAP_TOKEN` con un secreto aleatorio largo.
 4. Abrir `/bootstrap.html` mediante HTTPS y crear el usuario administrador.
 5. Retirar `ADMIN_BOOTSTRAP_TOKEN` del entorno y reiniciar el servicio.
