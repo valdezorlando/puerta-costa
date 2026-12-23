@@ -24,6 +24,18 @@ app.use((req, res, next) => {
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("Permissions-Policy", "geolocation=(self)");
+  // Política sólo de observación: permite inventariar violaciones sin bloquear
+  // Leaflet, OpenStreetMap, Nominatim ni los estilos inline aún existentes.
+  res.setHeader(
+    "Content-Security-Policy-Report-Only",
+    "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; " +
+    "form-action 'self'; frame-src 'none'; " +
+    "script-src 'self' https://unpkg.com; " +
+    "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://unpkg.com; " +
+    "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; " +
+    "font-src 'self' data: https://cdnjs.cloudflare.com; " +
+    "connect-src 'self' https://nominatim.openstreetmap.org"
+  );
   if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Referrer-Policy", "no-referrer");
