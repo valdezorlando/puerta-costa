@@ -94,6 +94,11 @@ if (!process.env.DATABASE_URL) {
       const privateSession = await request("/auth/session");
       assert.equal(privateSession.response.headers.get("cache-control"), "no-store");
 
+      const bootstrapPage = await request("/bootstrap.html");
+      assert.equal(bootstrapPage.response.status, 200);
+      assert.equal(bootstrapPage.response.headers.get("cache-control"), "private, no-store");
+      assert.equal(bootstrapPage.response.headers.get("referrer-policy"), "no-referrer");
+
       const badBooking = await request("/reservas", {
         method: "POST",
         body: { destino: "Pinamar", zona: "Constitución", nombrePasajero: "Test", telefonoPasajero: "5491100000000",
