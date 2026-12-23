@@ -104,6 +104,8 @@ if (!process.env.DATABASE_URL) {
       }
       const privateSession = await request("/auth/session");
       assert.equal(privateSession.response.headers.get("cache-control"), "no-store");
+      const malformedSession = await request("/auth/me", { cookie: "pc_session=%ZZ" });
+      assert.equal(malformedSession.response.status, 401);
 
       const bootstrapPage = await request("/bootstrap.html");
       assert.equal(bootstrapPage.response.status, 200);
