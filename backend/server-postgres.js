@@ -418,17 +418,30 @@ app.post("/admin/viajes/:id/paradas", requireAuth, requireRole("admin"), require
 
 app.patch("/admin/reservas/:id/asignacion", requireAuth, requireRole("admin"), requireCsrf, async (req, res, next) => {
   try {
-    const { viajeId } = req.body || {};
-    if (!Number.isSafeInteger(Number(viajeId)) || Number(viajeId) <= 0) {
-      return res.status(400).json({ error: "Salida inválida" });
+    const { viajeId, tramo, paradaId } = req.body || {};
+    if (!Number.isSafeInteger(Number(viajeId)) || Number(viajeId) <= 0 ||
+        !["ida", "vuelta"].includes(tramo) ||
+        !Number.isSafeInteger(Number(paradaId)) || Number(paradaId) <= 0) {
+      return res.status(400).json({ error: "Salida, tramo y parada son obligatorios" });
     }
     const result = await pool.query(
-      `UPDATE reservas r SET viaje_id=v.id, auto=v.auto, estado_reserva='pendiente_confirmacion'
-       FROM viajes v WHERE r.id=$1 AND v.id=$2
-       RETURNING r.id, r.auto, r.viaje_id, r.estado_reserva`,
-      [req.params.id, viajeId]
+      `UPDATE reservas r
+       SET viaje_id=CASE WHEN $3='ida' THEN v.id ELSE r.viaje_id END,
+           auto=CASE WHEN $3='ida' THEN v.auto ELSE r.auto END,
+           parada_id=CASE WHEN $3='ida' THEN p.id ELSE r.parada_id END,
+           viaje_vuelta_id=CASE WHEN $3='vuelta' THEN v.id ELSE r.viaje_vuelta_id END,
+           auto_vuelta=CASE WHEN $3='vuelta' THEN v.auto ELSE r.auto_vuelta END,
+           parada_vuelta_id=CASE WHEN $3='vuelta' THEN p.id ELSE r.parada_vuelta_id END,
+           estado_reserva='pendiente_confirmacion'
+       FROM viajes v JOIN viaje_paradas p ON p.viaje_id=v.id AND p.id=$4
+       WHERE r.id=$1 AND v.id=$2
+         AND (( $3='ida' AND r.fecha_ida=v.fecha_ida AND lower(p.localidad)=lower(r.destino))
+           OR ($3='vuelta' AND COALESCE(r.fecha_vuelta,r.fecha_ida)=v.fecha_ida AND lower(p.localidad)=lower(r.destino)))
+       RETURNING r.id, r.auto, r.auto_vuelta, r.viaje_id, r.viaje_vuelta_id,
+                 r.parada_id, r.parada_vuelta_id, r.estado_reserva`,
+      [req.params.id, viajeId, tramo, paradaId]
     );
-    if (!result.rowCount) return res.status(404).json({ error: "Reserva o salida no encontrada" });
+    if (!result.rowCount) return res.status(409).json({ error: "La salida, fecha o parada no coincide con el destino de la solicitud" });
     res.json(result.rows[0]);
   } catch (error) { next(error); }
 });
