@@ -877,9 +877,9 @@ app.post("/pagos/comprobante",
       const hash = crypto.createHash("sha256").update(bytes).digest("hex");
       const saved = await withTransaction(async (client) => {
         const invitation = await client.query(
-          \`SELECT i.id, i.usado_en, i.expira_en, p.id AS pago_id, p.estado
+          `SELECT i.id, i.usado_en, i.expira_en, p.id AS pago_id, p.estado
            FROM pagos_invitaciones i JOIN pagos p ON p.id=i.pago_id
-           WHERE i.token_hash=$1 FOR UPDATE OF i,p\`,
+           WHERE i.token_hash=$1 FOR UPDATE OF i,p`,
           [sha256(token)]
         );
         if (!invitation.rowCount || invitation.rows[0].usado_en ||
@@ -890,8 +890,8 @@ app.post("/pagos/comprobante",
         const exists = await client.query("SELECT 1 FROM comprobantes WHERE pago_id=$1", [invitation.rows[0].pago_id]);
         if (exists.rowCount) { const error = new Error("Ya se recibió un comprobante para este pago"); error.status = 409; throw error; }
         const receipt = await client.query(
-          \`INSERT INTO comprobantes (pago_id,nombre_archivo,mime_type,contenido,sha256,tamano_bytes)
-           VALUES ($1,$2,$3,$4,$5,$6) RETURNING id\`,
+          `INSERT INTO comprobantes (pago_id,nombre_archivo,mime_type,contenido,sha256,tamano_bytes)
+           VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
           [invitation.rows[0].pago_id, fileName, mime, bytes, hash, bytes.length]
         );
         await client.query(
@@ -913,12 +913,12 @@ app.post("/pagos/comprobante",
 app.get("/admin/pagos", requireAuth, requireRole("admin"), async (req, res, next) => {
   try {
     const result = await pool.query(
-      \`SELECT p.id, p.reserva_id AS "reservaId", p.importe, p.estado, p.alias_destino AS alias,
+      `SELECT p.id, p.reserva_id AS "reservaId", p.importe, p.estado, p.alias_destino AS alias,
         p.referencia_transferencia AS referencia, p.enviado_en AS "enviadoEn",
         c.id AS "comprobanteId", c.nombre_archivo AS "nombreArchivo",
         c.mime_type AS "mimeType", c.tamano_bytes AS "tamanoBytes"
        FROM pagos p LEFT JOIN comprobantes c ON c.pago_id=p.id
-       ORDER BY p.creado_en DESC LIMIT 300\`
+       ORDER BY p.creado_en DESC LIMIT 300`
     );
     res.json(result.rows);
   } catch (error) { next(error); }
