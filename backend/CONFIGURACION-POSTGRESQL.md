@@ -20,7 +20,7 @@ El comando `npm start` ejecuta el backend PostgreSQL (`server-postgres.js`). `np
 
 | Variable | Uso |
 |---|---|
-| `DATABASE_URL` | Cadena de conexión PostgreSQL. Para staging, usar sólo la rama Neon aislada `puerta-costa-staging`; nunca usar la rama predeterminada. Nunca guardar el valor en Git. |
+| `DATABASE_URL` | Cadena de conexión PostgreSQL usando el rol restringido `pc_staging_runtime` en la rama `puerta-costa-staging`; nunca usar el propietario/admin en el proceso de la aplicación. Nunca guardar el valor en Git. |
 | `NODE_ENV` | Usar `production` al publicar con HTTPS. |
 | `PORT` | Puerto del servicio; Render lo proporciona. |
 | `ALLOWED_ORIGINS` | Lista exacta de orígenes HTTPS separados por coma y sin barra final. Es obligatoria para operaciones administrativas: las mutaciones autenticadas exigen un encabezado Origin presente y permitido. |
@@ -37,7 +37,7 @@ No configurar `MP_ACCESS_TOKEN`: Mercado Pago permanece deshabilitado. El primer
 
 ## Inicialización
 
-1. Configurar `DATABASE_URL` apuntando a la rama Neon aislada `puerta-costa-staging`.
+1. Configurar `DATABASE_URL` con el usuario `pc_staging_runtime` de la rama `puerta-costa-staging`. El rol ya fue creado con lectura/escritura en `public`, sin permiso `CREATE`.
 2. Ejecutar `npm run migrate` y verificar las dieciséis migraciones.
 3. Configurar temporalmente `ADMIN_BOOTSTRAP_TOKEN` con un secreto aleatorio largo.
 4. Abrir `/bootstrap.html` mediante HTTPS y crear el usuario administrador.
@@ -86,11 +86,11 @@ En Render, configurar `TRUST_PROXY=true` para que Express confíe en el salto de
 
 No crear el servicio conectado a producción. Usar una rama de Neon de prueba (`migration-test`) y un servicio independiente. Cargar los secretos directamente en el panel de Render; no copiarlos a Git, tickets ni conversaciones.
 
-1. Repositorio y rama: `valdezorlando/puerta-costa`, rama candidata `security/audit-hardening`; Root Directory: `backend`; runtime Node.js 22; Build Command: `npm ci && npm run migrate`; Start Command: `npm run staging:smoke && npm start`.
+1. Repositorio y rama: `valdezorlando/puerta-costa`, rama candidata `security/audit-hardening`; Root Directory: `backend`; runtime Node.js 22; Build Command: `npm ci`; Start Command: `npm run staging:smoke && npm start`. No ejecutar migraciones con el rol de aplicación.
 2. Variables no secretas: `NODE_ENV=production`, `APP_STAGE=staging`, `TRUST_PROXY=true`, `DETOUR_CONSENT_THRESHOLD_MINUTES=15`, `PUBLIC_BASE_URL` con la URL HTTPS del servicio de staging, y `ALLOWED_ORIGINS` con el origen HTTPS exacto del frontend, sin barra final.
 3. Secretos en el panel: `DATABASE_URL` de la rama de Neon de prueba; `STAGING_BASIC_USER`; `STAGING_BASIC_PASSWORD` de al menos 24 caracteres; `ADMIN_BOOTSTRAP_TOKEN` temporal, aleatorio y de un solo uso. Configurar `ORS_API_KEY` sólo cuando se vaya a probar ORS y esté aprobada la comunicación de coordenadas.
 4. Mantener `PGSSL` sin definir en staging. No configurar `PGSSL_REJECT_UNAUTHORIZED=false`. No cargar `MP_ACCESS_TOKEN`: Mercado Pago debe permanecer deshabilitado.
-5. Confirmar que `/health` responde sin filtrar secretos y que el resto del staging exige Basic Auth. El inicio ejecuta `npm run staging:smoke`: comprueba las variables de staging, TLS real de la conexión PostgreSQL, todas las migraciones y tablas requeridas. Si `ORS_API_KEY` está configurada, prueba una ruta entre puntos públicos de Buenos Aires sin datos de pasajeros; para hacer ORS obligatorio, establecer `STAGING_REQUIRE_ORS=true`. Después crear el primer administrador, retirar `ADMIN_BOOTSTRAP_TOKEN`, y validar login, CSRF/Origin, reservas, reseñas, pagos ficticios, consentimiento, comprobantes y cabeceras desde navegador.
+5. Confirmar que `/health` responde sin filtrar secretos y que el resto del staging exige Basic Auth. Las 16 migraciones ya están aplicadas en la rama staging. El inicio ejecuta `npm run staging:smoke`: comprueba las variables de staging, TLS real de la conexión PostgreSQL, el rol restringido (sin permiso CREATE), permisos de tablas/secuencias, todas las migraciones y tablas requeridas. Si `ORS_API_KEY` está configurada, prueba una ruta entre puntos públicos de Buenos Aires sin datos de pasajeros; para hacer ORS obligatorio, establecer `STAGING_REQUIRE_ORS=true`. Después crear el primer administrador, retirar `ADMIN_BOOTSTRAP_TOKEN`, y validar login, CSRF/Origin, reservas, reseñas, pagos ficticios, consentimiento, comprobantes y cabeceras desde navegador.
 6. Ejecutar pruebas de TLS contra Neon, validar IP cliente/rate limit, backups y restauración. Registrar las violaciones CSP en navegador antes de cambiar Report-Only a enforce.
 
 La conexión actual de Render no muestra servicios para este proyecto. Este documento es una guía de configuración; no implica que el staging exista ni que alguna variable haya sido cargada.
@@ -105,3 +105,11 @@ La conexión actual de Render no muestra servicios para este proyecto. Este docu
 - Render: la cuenta respondió `402 billing_suspended` al crear el servicio. No existe servicio staging publicado; regularizar la facturación desde Render antes de iniciar el servicio.
 - No se realizó una conexión de aplicación desde Render, ni se verificaron cabeceras HTTP, Basic Auth, cookies, navegación real o una llamada ORS autenticada. La consulta administrativa MCP no sustituye la comprobación TLS de la aplicación.
 - Cuando Render esté disponible, configurar el servicio sólo con la rama `puerta-costa-staging`, variables del runbook y secretos ingresados directamente en el panel. No configurar Mercado Pago ni conectar la rama principal.
+
+
+### Política de privilegios de base de datos para staging
+
+- Se creó el rol `pc_staging_runtime` sólo en la rama Neon `puerta-costa-staging`, con acceso `read_write` limitado a la base `puerta_costa` y el esquema `public`.
+- Verificación de permisos en Neon: `USAGE=true`, `CREATE=false`; lectura/escritura en `reservas`, `pagos` y `comprobantes` confirmada. El control de arranque también exige permisos sobre todas las tablas y secuencias que usa la aplicación.
+- No configurar el propietario de la base como `DATABASE_URL` de la aplicación. Las migraciones requieren privilegios DDL; deben aplicarse fuera del proceso web con una conexión de propietario/admin, y después arrancar la aplicación con `pc_staging_runtime`.
+- El secreto de conexión del rol se recupera desde Neon al configurar el servicio; no se guarda en Git ni se imprime en logs.
