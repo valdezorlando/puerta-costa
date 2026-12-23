@@ -410,3 +410,6 @@ La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a a
 - El login ahora ejecuta una derivación `scrypt` con un salt efímero también cuando el nombre de usuario no existe o está inactivo. La contraseña incorrecta de una cuenta existente ya ejecutaba el mismo tipo de cálculo; esto reduce la diferencia temporal obvia entre ambos casos.
 - La API sigue devolviendo el mismo 401 y el mismo mensaje genérico para cuenta inexistente y contraseña incorrecta.
 - La prueba HTTP compara ambos estados y mensajes. No se hace una afirmación de tiempo constante absoluta: la latencia de base de datos, el scheduler y la red siguen variando.
+### Robustez de cookie de sesión malformada
+- `readCookie` ahora trata un valor de cookie con percent-encoding inválido como ausencia de sesión, en vez de lanzar una excepción que terminaba como 500.
+- La prueba HTTP envía `pc_session=%ZZ` y exige 401. Una cookie rota no debe convertir una solicitud anónima en un error interno.
