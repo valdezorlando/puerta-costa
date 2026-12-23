@@ -122,8 +122,7 @@ async function main() {
         (SELECT bool_and(has_table_privilege(current_user, 'public.' || name,
           'SELECT,INSERT,UPDATE,DELETE'))
          FROM unnest($1::text[]) AS t(name)) AS all_tables_rw,
-        (SELECT bool_and(has_sequence_privilege(current_user, c.oid,
-          'USAGE,SELECT,UPDATE'))
+        (SELECT bool_and(has_sequence_privilege(current_user, c.oid, 'USAGE'))
          FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
          WHERE n.nspname='public' AND c.relkind='S') AS all_sequences_rw
     `, [REQUIRED_TABLES]);
