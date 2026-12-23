@@ -294,6 +294,7 @@ app.get("/admin/reservas", requireAuth, requireRole("admin"), async (req, res, n
         recorrido_extendido_minutos AS "recorridoExtendidoMinutos",
         desvio_estado AS "desvioEstado", fecha_alternativa_ofrecida AS "fechaAlternativaOfrecida",
         fecha_alternativa_confirmada AS "fechaAlternativaConfirmada", viaje_alternativo_id AS "viajeAlternativoId",
+        desvio_revision_manual_motivo AS "desvioRevisionManualMotivo",
         auto_vuelta AS "autoVuelta", viaje_id AS "viajeId", viaje_vuelta_id AS "viajeVueltaId",
         estado_reserva AS estado, precio_confirmado AS "precioConfirmado"
        FROM reservas ORDER BY creado_en DESC NULLS LAST LIMIT 500`
@@ -543,6 +544,37 @@ app.post("/admin/reservas/:id/evaluar-recorrido", requireAuth, requireRole("admi
     if (error.message && /coordenad|puntos|umbral/i.test(error.message)) return res.status(400).json({ error: error.message });
     next(error);
   }
+});
+
+app.post("/admin/reservas/:id/confirmar-recorrido-directo", requireAuth, requireRole("admin"), requireCsrf, async (req, res, next) => {
+  try {
+    const { motivo } = req.body || {};
+    if (typeof motivo !== "string" || motivo.trim().length < 20 || motivo.trim().length > 500) {
+      return res.status(400).json({ error: "Explicá la revisión del recorrido en 20 a 500 caracteres" });
+    }
+    const result = await withTransaction(async (client) => {
+      const current = await client.query(
+        "SELECT id, desvio_estado, estado_reserva, viaje_id, viaje_vuelta_id FROM reservas WHERE id=$1 FOR UPDATE",
+        [req.params.id]
+      );
+      if (!current.rowCount || ["cancelada", "finalizada"].includes(current.rows[0].estado_reserva) ||
+          current.rows[0].desvio_estado !== "revision_manual" ||
+          current.rows[0].viaje_id || current.rows[0].viaje_vuelta_id) {
+        const error = new Error("La solicitud no está disponible para esta revisión manual"); error.status = 409; throw error;
+      }
+      const updated = await client.query(
+        `UPDATE reservas SET desvio_estado='no_requerido', recorrido_extendido_minutos=0,
+          acepta_recorrido_extendido=FALSE, desvio_token_hash=NULL, desvio_token_expira_en=NULL,
+          viaje_alternativo_id=NULL, fecha_alternativa_ofrecida=NULL,
+          fecha_alternativa_confirmada=FALSE, desvio_revision_manual_por=$1,
+          desvio_revision_manual_en=NOW(), desvio_revision_manual_motivo=$2
+         WHERE id=$3 RETURNING id, desvio_estado`,
+        [req.auth.user.id, motivo.trim(), req.params.id]
+      );
+      return updated.rows[0];
+    });
+    res.json({ ...result, mensaje: "Recorrido revisado manualmente como directo. La asignación y la confirmación siguen pendientes." });
+  } catch (error) { next(error); }
 });
 
 app.get("/recorridos/consentimiento", async (req, res, next) => {
