@@ -124,6 +124,11 @@ if (!process.env.DATABASE_URL) {
       assert.equal(booking.data.estado, "solicitud");
       assert.match(booking.data.mensaje, /Todavía no está confirmada/);
       const reservationId = booking.data.id;
+      const wrongPriceFlag = await request("/admin/reservas/" + reservationId, {
+        method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { precioConfirmado: "false" }
+      });
+      assert.equal(wrongPriceFlag.response.status, 400, "string false must not be coerced to boolean true");
 
       const directReview = await request("/admin/reservas/" + reservationId + "/confirmar-recorrido-directo", {
         method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
@@ -218,11 +223,21 @@ if (!process.env.DATABASE_URL) {
       });
       assert.equal(paid.response.status, 200);
       assert.equal(paid.data.estado, "aprobado");
+      const changedPriceAfterDeposit = await request("/admin/reservas/" + reservationId, {
+        method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { total: 100001 }
+      });
+      assert.equal(changedPriceAfterDeposit.response.status, 409);
 
       const confirmed = await request("/admin/reservas/" + reservationId, {
         method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf), body: { estado: "confirmada" }
       });
       assert.equal(confirmed.response.status, 200);
+      const reverseTransition = await request("/admin/reservas/" + reservationId, {
+        method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { estado: "pendiente_confirmacion" }
+      });
+      assert.equal(reverseTransition.response.status, 409);
       const paidCancellation = await request("/admin/reservas/" + reservationId, {
         method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf), body: { estado: "cancelada" }
       });
@@ -449,6 +464,58 @@ if (!process.env.DATABASE_URL) {
         body: { viajeId: Number(concurrencyTrip.data.id), paradaId: Number(concurrencyStops.data.paradas[1].id), tramo: "ida" }
       });
       assert.equal(otherStopAssignment.response.status, 200, "different destinations and seats may share the same multi-stop trip");
+
+      const cancelDate = futureDate(50);
+      const cancelTrip = await request("/admin/viajes", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { auto: 6, fechaIda: cancelDate, tramo: "ida", destino: "Pinamar" }
+      });
+      assert.equal(cancelTrip.response.status, 201);
+      const cancelStops = await request("/admin/viajes/" + cancelTrip.data.id + "/paradas", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { paradas: [{ orden: 1, localidad: "Pinamar" }] }
+      });
+      assert.equal(cancelStops.response.status, 200);
+      const cancelBooking = await request("/reservas", {
+        method: "POST",
+        body: { destino: "Pinamar", zona: "Constitución", tipoContratacion: "butaca",
+          cantidadButacas: 1, butacasSeleccionadas: ["cancel-seat"], fechaIda: cancelDate,
+          mascota: false, nombrePasajero: "Pasajero cancelación CI", telefonoPasajero: "5491100000020" }
+      });
+      assert.equal(cancelBooking.response.status, 201);
+      const cancelReservationId = cancelBooking.data.id;
+      const cancelReview = await request("/admin/reservas/" + cancelReservationId + "/confirmar-recorrido-directo", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { motivo: "Prueba automatizada de recorrido directo para cancelación." }
+      });
+      assert.equal(cancelReview.response.status, 200);
+      const cancelAssignment = await request("/admin/reservas/" + cancelReservationId + "/asignacion", {
+        method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { viajeId: Number(cancelTrip.data.id), paradaId: Number(cancelStops.data.paradas[0].id), tramo: "ida" }
+      });
+      assert.equal(cancelAssignment.response.status, 200);
+      const cancelPrice = await request("/admin/reservas/" + cancelReservationId, {
+        method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { total: 50000, precioConfirmado: true }
+      });
+      assert.equal(cancelPrice.response.status, 200);
+      const cancelPayment = await request("/admin/reservas/" + cancelReservationId + "/solicitar-transferencia", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf), body: {}
+      });
+      assert.equal(cancelPayment.response.status, 201);
+      const canceledPaymentToken = new URL(cancelPayment.data.enlace).searchParams.get("token");
+      const canceledReservation = await request("/admin/reservas/" + cancelReservationId, {
+        method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { estado: "cancelada" }
+      });
+      assert.equal(canceledReservation.response.status, 200);
+      const revokedPaymentLink = await request("/pagos/detalle?token=" + encodeURIComponent(canceledPaymentToken));
+      assert.equal(revokedPaymentLink.response.status, 410);
+      const reopenCanceled = await request("/admin/reservas/" + cancelReservationId, {
+        method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { estado: "pendiente_confirmacion" }
+      });
+      assert.equal(reopenCanceled.response.status, 409);
     } finally {
       await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
       await pool.end();
