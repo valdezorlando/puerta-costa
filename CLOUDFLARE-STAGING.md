@@ -1,0 +1,67 @@
+# Cloudflare Workers — migración de staging sin costo fijo
+
+Estado: **preparación técnica; NO desplegado**. Esta rama se creó aislada desde `security/audit-hardening`. No modifica `main`, no toca datos de Neon y no activa pagos.
+
+## Decisión de plataforma
+
+Cloudflare Workers Free es una alternativa de costo fijo cero y permite uso comercial sujeto a sus términos y límites publicados. Límites vigentes consultados el 23-12-2026:
+
+- 100.000 solicitudes por día para Workers Free.
+- 10 ms de CPU por invocación en Free.
+- 128 MB de memoria.
+- Hyperdrive está incluido en Free y limita a 100.000 consultas a base de datos por día.
+- Hyperdrive Free admite aproximadamente 20 conexiones al origen por configuración.
+- Al alcanzar los límites, las operaciones pueden fallar; no se debe asumir escalado ilimitado ni disponibilidad garantizada.
+
+Fuentes oficiales:
+- https://developers.cloudflare.com/workers/platform/limits/
+- https://developers.cloudflare.com/hyperdrive/platform/pricing/
+- https://developers.cloudflare.com/hyperdrive/platform/limits/
+- https://developers.cloudflare.com/workers/databases/third-party-integrations/neon/
+- https://developers.cloudflare.com/workers/tutorials/deploy-an-express-app/
+
+## Compatibilidad confirmada
+
+- Cloudflare documenta Express sobre Workers mediante `nodejs_compat` y `httpServerHandler` desde `cloudflare:node`.
+- Cloudflare documenta la conexión a Neon mediante Hyperdrive.
+- La dependencia actual `pg` es 8.16.3, que cumple la versión mínima documentada por Cloudflare para Hyperdrive.
+- El backend actual usa Express 5, CommonJS, `pg.Pool` global, `express.static` con lectura desde disco y un `app.listen()` condicionado a `require.main`.
+
+## Bloqueos de adaptación que deben resolverse antes de desplegar
+
+1. **Ciclo de vida del servidor:** el entrypoint Worker debe arrancar Express mediante `httpServerHandler`; no debe depender del arranque tradicional del proceso Node.
+2. **Configuración por request/runtime:** los bindings de Cloudflare (Hyperdrive y secretos) no son variables de entorno Node ordinarias. Hay que inyectarlos de forma segura antes de inicializar el backend, sin filtrar secretos ni mezclar configuraciones entre requests.
+3. **PostgreSQL:** Cloudflare recomienda crear un `pg.Client` por request y dejar que Hyperdrive gestione el pool del origen. El `backend/db.js` actual crea un `pg.Pool` global y requiere una adaptación y pruebas específicas. No desplegar el pool actual sin verificar su comportamiento en Workers.
+4. **Archivos estáticos:** `express.static` depende del filesystem del proyecto. En Workers los HTML, JS, CSS e imágenes deben servirse desde Static Assets con una allowlist estricta. Nunca publicar `backend/`, migraciones, documentación privada, archivos de entorno o código interno.
+5. **Seguridad:** Basic Auth de staging, cabeceras, CSP Report-Only, CORS, CSRF, límites de peticiones y no-store deben aplicarse también a las rutas de Static Assets protegidas. No se debe servir `admin.html`, `bootstrap.html` ni `chofer.html` saltando el middleware.
+6. **Tiempo de CPU:** el límite gratuito de 10 ms puede ser insuficiente para ciertas operaciones de hashing scrypt y procesamiento. Hay que medir bootstrap/login y cargas representativas; no asumir compatibilidad sólo porque Express arranca.
+7. **Uploads:** los comprobantes se guardan como BYTEA en PostgreSQL; verificar memoria, límites de request y tiempo de CPU bajo Workers antes de habilitar la carga.
+8. **Servicios externos:** ORS debe permanecer deshabilitado hasta cargar una clave como secret y comprobar su uso con puntos públicos. Mercado Pago debe seguir deshabilitado.
+
+## Arquitectura objetivo de staging
+
+- Worker Express adaptado con `cloudflare:node` / `httpServerHandler`.
+- Static Assets con allowlist, sin servir el directorio backend.
+- Hyperdrive conectado exclusivamente a la rama Neon `puerta-costa-staging` y con rol de mínimo privilegio.
+- Variables y secretos configurados desde el panel Cloudflare, nunca en Git.
+- URL `workers.dev` HTTPS como `PUBLIC_BASE_URL` y origen exacto en `ALLOWED_ORIGINS`.
+- Ninguna conexión a Neon `main` ni a datos reales.
+- Sin dominio propio, DNS, producción, pagos reales ni merge hasta completar pruebas y revisión humana final.
+
+## Pruebas obligatorias antes de considerar staging listo
+
+- Build y ejecución local con Wrangler y compatibilidad Workers.
+- Pruebas de API: health, login, bootstrap de un solo uso, CSRF, roles admin/chofer, reservas, asignaciones, reseñas y moderación.
+- Navegación real de todas las páginas y recursos estáticos; confirmar que rutas internas y backend no se publican.
+- Verificación de TLS hacia Neon, identidad `pc_staging_runtime`, privilegios mínimos y esquema/migraciones.
+- Rate limit y Basic Auth; validar headers, cookies Secure, no-store y CSP en navegador.
+- Prueba ORS sólo con landmarks públicos y clave de staging.
+- Upload de comprobante ficticio de menos de 5 MiB y revisión administrativa.
+- Prueba de carga dentro de límites Free y comportamiento seguro al superar límites.
+- Backup lógico y restauración comprobada en una rama Neon desechable.
+
+## Situación actual
+
+No existe aún un Worker desplegado ni un ID de Hyperdrive creado. No se ha probado conexión real Cloudflare–Neon ni navegación remota. No hay credenciales Cloudflare disponibles en este flujo. Por lo tanto, esta rama documenta la compatibilidad y el plan de adaptación, pero **no representa un despliegue funcional**.
+
+La cuenta Cloudflare debe crearse/verificarse y el recurso Hyperdrive debe configurarse por una persona con acceso al panel. No introducir contraseñas, API tokens ni connection strings en el repositorio o en el chat.
