@@ -131,6 +131,13 @@ if (!process.env.DATABASE_URL) {
       assert.equal(payment.data.importe, 20000);
       assert.equal(payment.data.alias, "envara2027");
       const paymentToken = new URL(payment.data.enlace).searchParams.get("token");
+      const tokenPage = await fetch(base + "/pagar.html?token=" + encodeURIComponent(paymentToken));
+      assert.equal(tokenPage.status, 200);
+      assert.equal(tokenPage.headers.get("cache-control"), "private, no-store");
+      assert.equal(tokenPage.headers.get("referrer-policy"), "no-referrer");
+      const tokenPageHtml = await tokenPage.text();
+      assert.match(tokenPageHtml, /name="referrer" content="no-referrer"/);
+
       const details = await request("/pagos/detalle?token=" + encodeURIComponent(paymentToken));
       assert.equal(details.response.status, 200);
       assert.equal(Number(details.data.importe), 20000);
@@ -142,6 +149,13 @@ if (!process.env.DATABASE_URL) {
         method: "POST", headers: { "Content-Type": "image/png", "X-Upload-Token": paymentToken, "X-File-Name": "receipt.png" }, body: png
       });
       assert.equal(uploaded.response.status, 201);
+      const replay = await request("/pagos/comprobante", {
+        method: "POST", headers: { "Content-Type": "image/png", "X-Upload-Token": paymentToken, "X-File-Name": "replay.png" }, body: png
+      });
+      assert.equal(replay.response.status, 410);
+
+      const mercadoPago = await request("/crear-pago", { method: "POST", body: { total: 1 } });
+      assert.equal(mercadoPago.response.status, 503);
 
       const payments = await request("/admin/pagos", { cookie: adminCookie });
       assert.equal(payments.response.status, 200);
