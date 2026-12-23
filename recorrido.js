@@ -30,16 +30,29 @@
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "No se pudo verificar el enlace");
       mode = data.estado === "alternativa_ofrecida" ? "alternative" : "detour";
+      const alternativeDrop = mode === "alternative" && data.alternativaTipo === "descenso";
       explanation.textContent = mode === "detour"
         ? "Para llegar a " + data.destino + ", el recorrido propuesto agrega aproximadamente " +
           data.minutosExtra + " minutos. ¿Aceptás expresamente ese recorrido extendido?"
-        : "El recorrido extendido fue rechazado. Te ofrecemos una salida directa a " +
-          data.destino + ". ¿Confirmás viajar en la fecha alternativa indicada?";
+        : alternativeDrop
+          ? "No hay una salida que llegue a " + data.destino + ". Te proponemos bajar en " +
+            data.destinoAlternativo + ". Atención: el tramo desde " + data.destinoAlternativo + " hasta " +
+            data.destino + " no está incluido ni garantizado por Puerta Costa. Si aceptás, asumís la responsabilidad " +
+            "de organizar y realizar por tu cuenta ese tramo restante."
+          : "El recorrido extendido fue rechazado. Te ofrecemos una salida directa a " +
+            data.destino + ". ¿Confirmás viajar en la fecha alternativa indicada?";
       alternativeDate.textContent = mode === "alternative"
-        ? "Fecha de salida ofrecida: " + data.fechaAlternativa
-        : "Si rechazás, administración deberá ofrecer una salida directa en otra fecha.";
-      accept.textContent = mode === "alternative" ? "Confirmar salida alternativa" : "Aceptar recorrido extendido";
-      reject.textContent = mode === "alternative" ? "No aceptar esta alternativa" : "Rechazar recorrido extendido";
+        ? "Fecha de salida ofrecida: " + data.fechaAlternativa +
+          (alternativeDrop ? " · Descenso: " + data.destinoAlternativo : "")
+        : "Si rechazás, administración deberá ofrecer una alternativa sin asignar este recorrido.";
+      accept.textContent = mode !== "alternative"
+        ? "Aceptar recorrido extendido"
+        : alternativeDrop
+          ? "Acepto bajar en " + data.destinoAlternativo + " bajo mi responsabilidad"
+          : "Confirmar salida alternativa";
+      reject.textContent = mode !== "alternative"
+        ? "Rechazar recorrido extendido"
+        : alternativeDrop ? "No acepto ese descenso" : "No aceptar esta alternativa";
       detail.hidden = false;
       status.textContent = "Revisá la propuesta antes de responder.";
     } catch (error) {
