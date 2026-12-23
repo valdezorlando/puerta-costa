@@ -36,7 +36,7 @@ const { app, setStaticAssetsBinding } = server;
 const { withRequestClient } = database;
 
 setStaticAssetsBinding(env.ASSETS);
-const PORT = 8787;
+const PORT = 3000;
 app.listen(PORT);
 
 export default {
