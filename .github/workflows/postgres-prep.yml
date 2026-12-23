@@ -62,6 +62,9 @@ jobs:
       - name: Install from lockfile
         working-directory: backend
         run: npm ci --no-audit --no-fund
+      - name: Audit production dependencies
+        working-directory: backend
+        run: npm audit --omit=dev --audit-level=high
       - name: Apply migrations to ephemeral PostgreSQL
         working-directory: backend
         run: npm run migrate
