@@ -151,6 +151,15 @@ if (!process.env.DATABASE_URL) {
         assert.match(await tokenPageResponse.text(), /name="referrer" content="no-referrer"/);
       }
 
+      const invalidPaymentToken = await request("/pagos/detalle?token=short");
+      assert.equal(invalidPaymentToken.response.status, 410);
+      assert.equal(invalidPaymentToken.response.headers.get("cache-control"), "no-store");
+      assert.equal(invalidPaymentToken.response.headers.get("referrer-policy"), "no-referrer");
+      const invalidRouteToken = await request("/recorridos/consentimiento?token=" + "x".repeat(40));
+      assert.equal(invalidRouteToken.response.status, 410);
+      assert.equal(invalidRouteToken.response.headers.get("cache-control"), "no-store");
+      assert.equal(invalidRouteToken.response.headers.get("referrer-policy"), "no-referrer");
+
       const details = await request("/pagos/detalle?token=" + encodeURIComponent(paymentToken));
       assert.equal(details.response.status, 200);
       assert.equal(Number(details.data.importe), 20000);
