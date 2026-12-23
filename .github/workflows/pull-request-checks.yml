@@ -96,6 +96,7 @@ jobs:
           test "$(wc -c < /tmp/puerta-costa-worker-build/worker.js)" -gt 1000000
           grep -q "/admin/resenas" /tmp/puerta-costa-worker-build/worker.js
           wc -c /tmp/puerta-costa-worker-build/worker.js
+          awk 'NR==32897 { print "Worker source around runtime error: " substr($0,1,240) }' /tmp/puerta-costa-worker-build/worker.js
           find /tmp/puerta-costa-worker-build -maxdepth 3 -type f -printf '%P %s bytes\n' | sort
       - name: Runtime smoke test in local Workers simulator
         working-directory: backend
