@@ -192,6 +192,12 @@ function mostrarResumen() {
         fechaIda: fechaIda.value,
         fechaVuelta: fechaVuelta.value,
         mascota: checkMascota.checked,
+        extras: {
+            reposera: checkReposera.checked,
+            carpa: checkCarpa.checked,
+            heladerita: checkHeladerita.checked,
+            maletaAdicional: checkMaletaAdicional.checked
+        },
         nombrePasajero: document.getElementById("nombre_pasajero").value,
         telefonoPasajero: document.getElementById("telefono_pasajero").value,
         direccionOrigen: document.getElementById("direccion_origen").value,
