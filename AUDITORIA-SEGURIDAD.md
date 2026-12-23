@@ -189,3 +189,21 @@ Esta reauditoría es estática y de lectura directa de GitHub/Neon; no constituy
 - Commit: `683e7b9` en `security/audit-hardening`.
 - Se consultó GitHub Actions para el commit; la integración no devolvió ejecuciones asociadas. Por lo tanto, este cambio aún no tiene validación automatizada confirmada.
 - No se modificaron datos de reservas, cuentas, pagos, comprobantes, ni la rama principal.
+
+
+### Pruebas y corrección posterior — 23/12/2026
+
+- Se detectó y corrigió una condición en `PATCH /admin/reservas/:id/asignacion`: la API podía intentar asignar un tramo a una reserva cancelada/finalizada o sobrescribir un tramo ya asignado si se llamaba directamente, aunque el panel normal no ofreciera esa acción. Ahora sólo permite reservas en estado `solicitud` o `pendiente_confirmacion`, y exige que el tramo solicitado todavía no tenga viaje asignado. Commit: `53e6ebb`.
+- GitHub Actions para ese commit terminó correctamente: instalación reproducible con `npm ci`, comprobación de sintaxis y **14 pruebas unitarias aprobadas, 0 fallidas** (Node 22). Ejecución 79, workflow `Prepare PostgreSQL backend`.
+- Neon `migration-test` confirma las migraciones `001` a `015` registradas y 15 tablas públicas. Las tablas de negocio principales se mantienen como entorno de pruebas; no se ha creado ningún usuario ni dato real.
+- La prueba CI anterior no es una prueba HTTP/E2E ni se conectó a Neon: no demuestra todavía login real, autorización por rol, CSRF, flujo completo de reserva/asignación, carga/descarga de comprobantes ni moderación con API viva.
+- No se cambió `backend/index.js`, no se desplegó Render y no se modificaron GitHub `main` ni Neon `main`.
+
+### Riesgos aún no cerrados
+
+1. La pantalla admin no ofrece un flujo guiado que construya y envíe las coordenadas de recorrido actual/propuesto a `/admin/reservas/:id/evaluar-recorrido`; la API existe, pero la evaluación ORS no está integrada operativamente en la interfaz. No inferir waypoints a partir de direcciones ni enviar coordenadas sin revisión.
+2. El backend PostgreSQL sigue siendo candidato. Falta prueba integral HTTP contra una instancia aislada de Neon, incluyendo concurrencia y transiciones de estado.
+3. No se verificó un servicio Render de staging, ni sus secretos, origen HTTPS, dominio, copias de seguridad o restauración.
+4. La tabla tarifaria definitiva y la configuración de publicación continúan sin confirmación operativa.
+
+La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a aprobación para producción.
