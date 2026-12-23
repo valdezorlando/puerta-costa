@@ -61,14 +61,13 @@ app.use((req, res, next) => {
 if (process.env.TRUST_PROXY === "true") app.set("trust proxy", 1);
 
 const stagingMode = process.env.APP_STAGE === "staging";
-if (stagingMode && (
-  typeof process.env.STAGING_BASIC_USER !== "string" || !process.env.STAGING_BASIC_USER ||
-  typeof process.env.STAGING_BASIC_PASSWORD !== "string" || process.env.STAGING_BASIC_PASSWORD.length < 24
-)) {
-  throw new Error("Staging requiere credenciales Basic Auth configuradas (contraseña mínima de 24 caracteres)");
-}
+const stagingCredentialsConfigured = !stagingMode || (
+  typeof process.env.STAGING_BASIC_USER === "string" && process.env.STAGING_BASIC_USER.length > 0 &&
+  typeof process.env.STAGING_BASIC_PASSWORD === "string" && process.env.STAGING_BASIC_PASSWORD.length >= 24
+);
 
 function hasValidStagingAuthorization(req) {
+  if (stagingMode && !stagingCredentialsConfigured) return false;
   const header = req.get("authorization") || "";
   const match = /^Basic\s+([A-Za-z0-9+/=]+)$/i.exec(header);
   if (!match) return false;
@@ -96,7 +95,12 @@ const rateLimiter = createRateLimiter({
 app.use(rateLimiter);
 
 app.use((req, res, next) => {
-  if (!stagingMode || req.path === "/health" || hasValidStagingAuthorization(req)) return next();
+  if (!stagingMode || req.path === "/health") return next();
+  if (!stagingCredentialsConfigured) {
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(503).send("Staging bloqueado: faltan credenciales Basic Auth.");
+  }
+  if (hasValidStagingAuthorization(req)) return next();
   res.setHeader("WWW-Authenticate", 'Basic realm="Puerta Costa staging", charset="UTF-8"');
   res.setHeader("Cache-Control", "no-store");
   return res.status(401).send("Entorno de pruebas protegido.");
