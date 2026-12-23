@@ -75,3 +75,8 @@ No exponer listados internos, identificadores de pasajeros, reservas, teléfonos
 La migración SQL 005 ya creó en Neon `migration-test` las tablas `resena_invitaciones`, `resenas` y `resenas_eventos`, con token hash único, una reseña por reserva, puntaje 1–5, estados de moderación, respuesta y registro de eventos. Un trigger de base exige que la reserva esté en estado `finalizada` al crear o cambiar la reserva asociada a una reseña.
 
 Esto es únicamente la capa de datos. Todavía faltan endpoints, emisión/consumo seguro de invitaciones, interfaz de moderación, protección por rol admin y pruebas de API. No presentar las reseñas como disponibles al público hasta completar esas partes.
+
+
+## API y pantalla candidatas (23/12/2026)
+
+Se implementaron en `backend/server-postgres.js` las rutas candidatas de invitación manual, envío con token de un solo uso, lectura pública sólo de publicadas, cola admin, moderación y respuesta. Se añadieron `opinar.html/opinar.js` y una sección de moderación en `admin.html/admin.js`. La invitación sólo se puede generar para reserva finalizada y requiere `PUBLIC_BASE_URL` HTTPS. Estas rutas aún no están activas porque el servidor PostgreSQL sigue separado del punto de entrada SQLite; no se desplegó.
