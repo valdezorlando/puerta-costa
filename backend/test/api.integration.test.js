@@ -207,6 +207,10 @@ if (!process.env.DATABASE_URL) {
         method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf), body: { estado: "confirmada" }
       });
       assert.equal(confirmed.response.status, 200);
+      const paidCancellation = await request("/admin/reservas/" + reservationId, {
+        method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf), body: { estado: "cancelada" }
+      });
+      assert.equal(paidCancellation.response.status, 409, "an approved payment requires a refund record before cancellation");
 
       const driver = await request("/admin/choferes", {
         method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
@@ -249,6 +253,10 @@ if (!process.env.DATABASE_URL) {
       });
       assert.equal(review.response.status, 201);
       assert.equal(review.data.resena.estado, "pendiente");
+      const replayedReview = await request("/resenas", {
+        method: "POST", body: { token: reviewToken, puntaje: 5, comentario: "Opinión duplicada", nombrePublico: "Pasajero CI" }
+      });
+      assert.equal(replayedReview.response.status, 410, "review invitation token is single-use");
 
       const hiddenUntilModeration = await request("/resenas");
       assert.equal(hiddenUntilModeration.response.status, 200);
