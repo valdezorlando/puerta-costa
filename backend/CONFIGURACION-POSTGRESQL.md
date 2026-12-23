@@ -123,3 +123,28 @@ La conexión actual de Render no muestra servicios para este proyecto. Este docu
 - La prueba HTTP comprueba `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS, ausencia de `X-Powered-By`, cacheo de Basic Auth y CSP en modo Report-Only.
 - Se agregaron siete pruebas unitarias a la política de inicio: exige Node en producción, Basic Auth largo, HTTPS/origen exacto, PostgreSQL con verificación TLS, umbral válido y pagos online deshabilitados.
 - Esta verificación usa PostgreSQL efímero de CI. No prueba todavía el certificado TLS de Neon desde Render ni los encabezados emitidos por el proxy real.
+
+
+## Verificación HTTP remota después del despliegue de staging
+
+Una vez que Render esté activo y se haya confirmado el usuario Basic Auth, ejecutar desde un equipo confiable y con conexión HTTPS:
+
+```bash
+STAGING_BASE_URL=https://<servicio-staging>.onrender.com \\
+STAGING_BASIC_USER='<usuario-basic>' \\
+STAGING_BASIC_PASSWORD='<contraseña-basic>' \\
+npm run staging:http-check
+```
+
+El comprobador remoto:
+
+- solicita `/health` sin credenciales y verifica PostgreSQL y las cabeceras de seguridad, incluido HSTS;
+- confirma que `/admin.html` exige Basic Auth;
+- recorre las páginas HTML públicas y revisa los enlaces/recursos internos del mismo origen;
+- comprueba que las API de administración y chofer siguen requiriendo sesión de aplicación;
+- verifica que documentación, backend y migraciones no sean servidos como archivos públicos;
+- comprueba que `POST /crear-pago` siga respondiendo 503 y no habilite Mercado Pago.
+
+No crea reservas, usuarios, pagos ni comprobantes y no modifica la base. No imprime usuarios, contraseñas ni encabezados Basic Auth.
+
+Este chequeo no sustituye la navegación interactiva de un navegador real: después de ejecutarlo, abrir el sitio y probar inicio de sesión, panel admin, panel chofer, reseñas, consentimiento de desvío y carga/revisión de un comprobante ficticio. Nunca cargar comprobantes ni datos reales en el staging.
