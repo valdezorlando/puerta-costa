@@ -6,7 +6,8 @@ const { DatabaseSync } = require("node:sqlite");
 const { MercadoPagoConfig, Preference } = require("mercadopago");
 
 // ⚠️ REEMPLAZÁ ESTO por tu Access Token real de Mercado Pago (Panel de Developers → Credenciales de prueba)
-const client = new MercadoPagoConfig({ accessToken: "TEST-4465718550479060-071414-224d39bac7451432d6f40311325fee54-73224267" });
+const MP_ACCESS_TOKEN = process.env.MP_ACCESS_TOKEN;
+const client = MP_ACCESS_TOKEN ? new MercadoPagoConfig({ accessToken: MP_ACCESS_TOKEN }) : null;
 
 const CONFIG_COSTOS = {
     precioNafta: { caba: 2059, costa: 2300 },
@@ -372,6 +373,9 @@ app.delete("/reservas/:id", function(req, res) {
 });
 
 app.post("/crear-pago", async function(req, res) {
+    if (!client) {
+        return res.status(503).send({ error: "Los pagos online están temporalmente deshabilitados. Contactá a Puerta Costa para conocer el medio de pago disponible." });
+    }
     const { monto, referencia } = req.body;
     if (!monto || monto <= 0) return res.status(400).send({ error: "Monto inválido" });
 
