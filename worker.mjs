@@ -37,10 +37,14 @@ const { withRequestClient } = database;
 
 setStaticAssetsBinding(env.ASSETS);
 const PORT = 3000;
-app.listen(PORT);
+let serverStarted = false;
 
 export default {
   fetch(request) {
+    if (!serverStarted) {
+      app.listen(PORT);
+      serverStarted = true;
+    }
     const connectionString = env.HYPERDRIVE.connectionString;
     return withRequestClient(connectionString, () =>
       handleAsNodeRequest(PORT, request)
