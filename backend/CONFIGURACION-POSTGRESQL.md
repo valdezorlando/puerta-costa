@@ -23,7 +23,7 @@ El comando `npm start` ejecuta el backend PostgreSQL (`server-postgres.js`). `np
 | `DATABASE_URL` | Cadena de conexión PostgreSQL. Para pruebas, usar sólo la rama Neon `migration-test`. Nunca guardar el valor en Git. |
 | `NODE_ENV` | Usar `production` al publicar con HTTPS. |
 | `PORT` | Puerto del servicio; Render lo proporciona. |
-| `ALLOWED_ORIGINS` | Orígenes HTTPS permitidos, separados por coma y sin barra final. |
+| `ALLOWED_ORIGINS` | Lista exacta de orígenes HTTPS separados por coma y sin barra final. Es obligatoria para operaciones administrativas: las mutaciones autenticadas exigen un encabezado Origin presente y permitido. |
 | `PUBLIC_BASE_URL` | URL pública HTTPS usada en enlaces de pago y reseñas. |
 | `ADMIN_BOOTSTRAP_TOKEN` | Secreto temporal, aleatorio y de un solo uso para crear el primer administrador. Retirarlo del entorno después de crear la cuenta. |
 | `TRUST_PROXY` | `true` sólo si el servicio está detrás de un proxy confiable, como Render. |
