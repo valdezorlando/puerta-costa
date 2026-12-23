@@ -667,7 +667,7 @@ app.post("/admin/reservas/:id/alternativa-directa", requireAuth, requireRole("ad
         const error = new Error("La reserva no está esperando una alternativa directa"); error.status = 409; throw error;
       }
       const trip = await client.query(
-        `SELECT v.id, v.fecha_ida, v.tramo, p.localidad
+        `SELECT v.id, v.auto, v.fecha_ida, v.tramo, p.localidad
          FROM viajes v JOIN viaje_paradas p ON p.viaje_id=v.id
          WHERE v.id=$1 AND p.id=$2 AND v.tramo='ida' AND v.estado='no_iniciado'
            AND lower(p.localidad)=lower($3) AND v.fecha_ida>$4`,
@@ -675,6 +675,28 @@ app.post("/admin/reservas/:id/alternativa-directa", requireAuth, requireRole("ad
       );
       if (!trip.rowCount) {
         const error = new Error("La salida debe ser futura, directa al destino solicitado y todavía no iniciada"); error.status = 409; throw error;
+      }
+      await client.query(
+        "SELECT pg_advisory_xact_lock(hashtextextended($1 || ':' || $2::text || ':ida', 0))",
+        [trip.rows[0].fecha_ida, trip.rows[0].auto]
+      );
+      const conflict = await client.query(
+        `SELECT 1 FROM reservas other
+         JOIN reservas current ON current.id=$1
+         WHERE other.id<>current.id AND other.auto=$2 AND other.fecha_ida=$3
+           AND other.estado_reserva<>'cancelada'
+           AND (
+             other.tipo_contratacion='exclusivo' OR current.tipo_contratacion='exclusivo'
+             OR (other.tipo_contratacion='butaca' AND current.tipo_contratacion='butaca'
+               AND EXISTS (
+                 SELECT 1 FROM jsonb_array_elements_text(other.butacas_seleccionadas) a(id)
+                 JOIN jsonb_array_elements_text(current.butacas_seleccionadas) b(id) ON a.id=b.id
+               ))
+           ) LIMIT 1`,
+        [req.params.id, trip.rows[0].auto, trip.rows[0].fecha_ida]
+      );
+      if (conflict.rowCount) {
+        const error = new Error("Esa salida directa ya no tiene disponibilidad para las butacas solicitadas"); error.status = 409; throw error;
       }
       await client.query(
         `UPDATE reservas SET desvio_estado='alternativa_ofrecida',
