@@ -273,6 +273,15 @@ app.patch("/admin/reservas/:id", requireAuth, requireRole("admin"), requireCsrf,
       if (estado === "confirmada" && (!nextTotal || !nextConfirmed)) {
         const error = new Error("Para confirmar, primero cargá un precio aprobado y marcá precioConfirmado"); error.status = 409; throw error;
       }
+      if (estado === "confirmada") {
+        const payment = await client.query(
+          "SELECT 1 FROM pagos WHERE reserva_id=$1 AND estado='aprobado' LIMIT 1",
+          [id]
+        );
+        if (!payment.rowCount) {
+          const error = new Error("No se puede confirmar: todavía no hay un pago verificado y aprobado por administración"); error.status = 409; throw error;
+        }
+      }
       await client.query(
         "UPDATE reservas SET estado_reserva=COALESCE($1, estado_reserva), total=COALESCE($2, total), precio_confirmado=COALESCE($3, precio_confirmado) WHERE id=$4",
         [estado ?? null, total === undefined ? null : Number(total), precioConfirmado === undefined ? null : Boolean(precioConfirmado), id]
