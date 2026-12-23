@@ -104,8 +104,8 @@ function isAllowedPublicAsset(requestPath) {
   }
 
   if (
-    decodedPath.includes("\\0") ||
-    decodedPath.includes("\\\\") ||
+    decodedPath.includes("\0") ||
+    decodedPath.includes("\\") ||
     path.posix.normalize(decodedPath) !== decodedPath
   ) {
     return false;
@@ -116,7 +116,7 @@ function isAllowedPublicAsset(requestPath) {
 
   const imagePath = decodedPath.slice("/imagenes/".length);
   if (!imagePath || imagePath.includes("/")) return false;
-  return /\\.(?:avif|jpe?g|jfif|png|ico|webp|webmanifest)$/i.test(imagePath);
+  return /\.(?:avif|jpe?g|jfif|png|ico|webp|webmanifest)$/i.test(imagePath);
 }
 
 const publicFrontend = express.static(path.join(__dirname, ".."), {
