@@ -1,0 +1,81 @@
+name: Puerta Costa pull request checks
+
+on:
+  pull_request:
+    branches:
+      - security/audit-hardening
+      - main
+    paths:
+      - "backend/**"
+      - "*.js"
+      - "*.html"
+      - "*.css"
+      - ".github/workflows/**"
+  push:
+    branches:
+      - cloudflare/zero-cost-staging
+    paths:
+      - "backend/**"
+      - "*.js"
+      - "*.html"
+      - "*.css"
+      - ".github/workflows/**"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/puerta_costa_test
+      PGSSL: disable
+      NODE_ENV: test
+      APP_STAGE: staging
+      STAGING_BASIC_USER: ci-stage-user
+      STAGING_BASIC_PASSWORD: ci-only-stage-passphrase-2026-tests-strong
+      ADMIN_BOOTSTRAP_TOKEN: ci-only-bootstrap-token-never-use-outside-actions
+      PUBLIC_BASE_URL: https://puerta-costa.test
+      ALLOWED_ORIGINS: https://puerta-costa.test
+      DETOUR_CONSENT_THRESHOLD_MINUTES: "15"
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: puerta_costa_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d puerta_costa_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout exact triggering commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install locked dependencies
+        working-directory: backend
+        run: npm ci --no-audit --no-fund
+      - name: Audit production dependencies
+        working-directory: backend
+        run: npm audit --omit=dev --audit-level=high
+      - name: Apply migrations twice
+        working-directory: backend
+        run: |
+          npm run migrate
+          npm run migrate
+      - name: Syntax checks and test suite
+        working-directory: backend
+        run: |
+          npm run check
+          npm test
