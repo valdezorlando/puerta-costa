@@ -6,7 +6,7 @@ const crypto = require("node:crypto");
 const path = require("node:path");
 const { promisify } = require("node:util");
 const { pool, withTransaction } = require("./db");
-const { normalizeReservation } = require("./domain");
+const { normalizeReservation, isIsoDate } = require("./domain");
 const { createRoutingClient, validateCoordinates } = require("./routing");
 
 const scrypt = promisify(crypto.scrypt);
@@ -471,20 +471,21 @@ app.post("/admin/viajes", requireAuth, requireRole("admin"), requireCsrf, async 
   try {
     const { auto, fechaIda, tramo, destino } = req.body || {};
     const vehicle = Number(auto);
+    const todayArgentina = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
     if (!Number.isInteger(vehicle) || vehicle < 1 || vehicle > 6 ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(fechaIda || "") ||
+        !isIsoDate(fechaIda) || fechaIda < todayArgentina ||
         !["ida", "vuelta"].includes(tramo) ||
-        typeof destino !== "string" || !destino.trim() || destino.length > 120) {
-      return res.status(400).json({ error: "Datos de salida inválidos" });
+        typeof destino !== "string" || !destino.trim() || destino.trim().length > 120) {
+      return res.status(400).json({ error: "Datos de salida inválidos. La fecha debe ser real y no anterior a hoy." });
     }
     const result = await pool.query(
       `INSERT INTO viajes (auto, fecha_ida, tramo, destino)
        VALUES ($1,$2,$3,$4)
-       ON CONFLICT (auto, fecha_ida, tramo) DO UPDATE SET destino=EXCLUDED.destino WHERE viajes.estado='no_iniciado'
+       ON CONFLICT (auto, fecha_ida, tramo) DO NOTHING
        RETURNING id, auto, fecha_ida AS "fechaIda", tramo, destino, estado`,
       [vehicle, fechaIda, tramo, destino.trim()]
     );
-    if (!result.rowCount) return res.status(409).json({ error: "La salida ya está iniciada o finalizada y no puede modificarse" });
+    if (!result.rowCount) return res.status(409).json({ error: "Ya existe una salida para ese vehículo, fecha y tramo. No se modificó la salida existente." });
     res.status(201).json(result.rows[0]);
   } catch (error) { next(error); }
 });
