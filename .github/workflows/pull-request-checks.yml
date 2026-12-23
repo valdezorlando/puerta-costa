@@ -139,13 +139,13 @@ jobs:
           ADMIN_STATUS=$(curl -sS -o /tmp/puerta-costa-admin.html -w '%{http_code}' -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/admin.html)
           test "$ADMIN_STATUS" = "200"
           grep -qi "Puerta Costa" /tmp/puerta-costa-admin.html
-          curl -fsSI -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/opinar.html | tr -d '\r' | grep -qi '^cache-control: private, no-store
-          curl -fsSI -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/opinar.html | tr -d '\r' | grep -qi '^referrer-policy: no-referrer
+          curl -fsSI -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/opinar.html | tr -d '\r' | grep -qi 'cache-control: private, no-store'
+          curl -fsSI -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/opinar.html | tr -d '\r' | grep -qi 'referrer-policy: no-referrer'
           REVIEWS=$(curl -fsS -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/resenas)
           test "$REVIEWS" = "[]"
           BACKEND_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/backend/server-postgres.js)
           test "$BACKEND_STATUS" = "404"
           PRIVATE_TEXT_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/imagenes/about.txt)
           test "$PRIVATE_TEXT_STATUS" = "404"
-          curl -fsSI -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/ | tr -d '\r' | grep -qi '^x-content-type-options: nosniff
+          curl -fsSI -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/ | tr -d '\r' | grep -qi 'x-content-type-options: nosniff'
           echo "Worker runtime, Hyperdrive local connection, Basic Auth, assets, cache and public reviews: OK"
