@@ -150,6 +150,24 @@ checkHeladerita.addEventListener("change", calcularPrecio);
 checkMaletaAdicional.addEventListener("change", calcularPrecio);
 selectDestino.addEventListener("change", actualizarDisponibilidad);
 
+function agregarParrafoSeguro(parent, texto, color) {
+    const parrafo = document.createElement("p");
+    if (color) parrafo.style.color = color;
+    parrafo.textContent = String(texto == null ? "" : texto);
+    parent.appendChild(parrafo);
+    return parrafo;
+}
+
+function agregarParrafoEtiquetaSeguro(parent, etiqueta, valor) {
+    const parrafo = document.createElement("p");
+    parrafo.appendChild(document.createTextNode(etiqueta));
+    const fuerte = document.createElement("strong");
+    fuerte.textContent = String(valor == null ? "" : valor);
+    parrafo.appendChild(fuerte);
+    parent.appendChild(parrafo);
+    return parrafo;
+}
+
 function mostrarResumen() {
     calcularPrecio();
 
@@ -159,26 +177,37 @@ function mostrarResumen() {
     const cantidadButacas = document.querySelectorAll(".seleccionado").length;
     const total = resumenPrecio.textContent;
 
-    let html = "<h3>Resumen de tu reserva</h3>";
-    html += "<p>Zona de partida: " + zona + "</p>";
-    html += "<p>Destino: " + destino + "</p>";
-    html += "<p>Modalidad: " + tipoContratacion + "</p>";
-    if (radioButaca.checked) html += "<p>Butacas seleccionadas: " + cantidadButacas + "</p>";
-
-    if (radioIda.checked) {
-        html += "<p>Viaje: solo ida (" + fechaIda.value + ")</p>";
-    } else if (radioVuelta.checked) {
-        html += "<p>Viaje: solo vuelta (" + fechaVuelta.value + ")</p>";
-    } else if (radioIdaVuelta.checked) {
-        html += "<p>Viaje: ida y vuelta (" + fechaIda.value + " - " + fechaVuelta.value + ")</p>";
+    resumenFinal.replaceChildren();
+    const tituloResumen = document.createElement("h3");
+    tituloResumen.textContent = "Resumen de tu reserva";
+    resumenFinal.appendChild(tituloResumen);
+    agregarParrafoSeguro(resumenFinal, "Zona de partida: " + zona);
+    agregarParrafoSeguro(resumenFinal, "Destino: " + destino);
+    agregarParrafoSeguro(resumenFinal, "Modalidad: " + tipoContratacion);
+    if (radioButaca.checked) {
+        agregarParrafoSeguro(resumenFinal, "Butacas seleccionadas: " + cantidadButacas);
     }
 
-    if (checkMascota.checked) html += "<p>Viaja con mascota</p>";
+    if (radioIda.checked) {
+        agregarParrafoSeguro(resumenFinal, "Viaje: solo ida (" + fechaIda.value + ")");
+    } else if (radioVuelta.checked) {
+        agregarParrafoSeguro(resumenFinal, "Viaje: solo vuelta (" + fechaVuelta.value + ")");
+    } else if (radioIdaVuelta.checked) {
+        agregarParrafoSeguro(resumenFinal, "Viaje: ida y vuelta (" + fechaIda.value + " - " + fechaVuelta.value + ")");
+    }
 
-    html += "<p><strong>" + total + "</strong></p>";
-    html += "<div id='confirmacion-servidor'><p>Enviando tu reserva...</p></div>";
+    if (checkMascota.checked) agregarParrafoSeguro(resumenFinal, "Viaja con mascota");
 
-    resumenFinal.innerHTML = html;
+    const totalParrafo = document.createElement("p");
+    const totalFuerte = document.createElement("strong");
+    totalFuerte.textContent = String(total == null ? "" : total);
+    totalParrafo.appendChild(totalFuerte);
+    resumenFinal.appendChild(totalParrafo);
+
+    const confirmacionDiv = document.createElement("div");
+    confirmacionDiv.id = "confirmacion-servidor";
+    agregarParrafoSeguro(confirmacionDiv, "Enviando tu reserva...");
+    resumenFinal.appendChild(confirmacionDiv);
     resumenFinal.style.display = "block";
 
     const butacasSeleccionadasIds = Array.from(document.querySelectorAll(".seleccionado")).map(function(el) { return el.id; });
@@ -218,32 +247,38 @@ function mostrarResumen() {
         return respuesta.json().then(function(data) { return { ok: respuesta.ok, data: data }; });
     })
     .then(function(resultado) {
-        const confirmacionDiv = document.getElementById("confirmacion-servidor");
+        const confirmacion = document.getElementById("confirmacion-servidor");
+        if (!confirmacion) return;
+        confirmacion.replaceChildren();
+        const data = resultado.data && typeof resultado.data === "object" ? resultado.data : {};
 
         if (!resultado.ok) {
-            confirmacionDiv.innerHTML = "<p style='color:#e74c3c;'><strong>No se pudo completar la reserva.</strong></p><p style='color:#e74c3c;'>" + (resultado.data.error || "Error desconocido") + "</p>";
+            agregarParrafoSeguro(confirmacion, "No se pudo completar la reserva.", "#e74c3c");
+            const error = typeof data.error === "string" ? data.error : "Error desconocido";
+            agregarParrafoSeguro(confirmacion, error, "#e74c3c");
             return;
         }
 
-        const estado = resultado.data.estado || "solicitud";
-        let htmlConfirmacion =
-            "<p style='color:#b7791f;'><strong>Recibimos tu solicitud de viaje.</strong></p>" +
-            "<p>Número de solicitud: <strong>#" + resultado.data.id + "</strong></p>" +
-            "<p>Estado: <strong>" + estado + "</strong></p>" +
-            "<p>Esto todavía no confirma el viaje ni reserva una butaca. Puerta Costa debe verificar disponibilidad, recorrido y precio, y luego informarte cómo continuar.</p>" +
-            "<p>Por favor, no realices transferencias ni pagos hasta recibir la confirmación oficial.</p>";
+        const estado = typeof data.estado === "string" ? data.estado : "solicitud";
+        agregarParrafoSeguro(confirmacion, "Recibimos tu solicitud de viaje.", "#b7791f");
+        agregarParrafoEtiquetaSeguro(confirmacion, "Número de solicitud: #", data.id);
+        agregarParrafoEtiquetaSeguro(confirmacion, "Estado: ", estado);
+        agregarParrafoSeguro(confirmacion, "Esto todavía no confirma el viaje ni reserva una butaca. Puerta Costa debe verificar disponibilidad, recorrido y precio, y luego informarte cómo continuar.");
+        agregarParrafoSeguro(confirmacion, "Por favor, no realices transferencias ni pagos hasta recibir la confirmación oficial.");
 
-        if (estado === "confirmada" && resultado.data.auto) {
-            htmlConfirmacion += "<p>Vehículo asignado: Auto " + resultado.data.auto + "</p>";
+        if (estado === "confirmada" && data.auto) {
+            agregarParrafoSeguro(confirmacion, "Vehículo asignado: Auto " + data.auto);
         }
 
-        htmlConfirmacion += "<p>Guardá tu número de solicitud para cualquier consulta.</p>";
-        confirmacionDiv.innerHTML = htmlConfirmacion;
-        console.log("Respuesta del servidor:", resultado.data.mensaje);
+        agregarParrafoSeguro(confirmacion, "Guardá tu número de solicitud para cualquier consulta.");
+        console.log("Respuesta del servidor:", data.mensaje);
     })
     .catch(function(err) {
-        const confirmacionDiv = document.getElementById("confirmacion-servidor");
-        confirmacionDiv.innerHTML = "<p style='color:#e74c3c;'>No se pudo conectar con el servidor. Intentá de nuevo en unos segundos.</p>";
+        const confirmacion = document.getElementById("confirmacion-servidor");
+        if (confirmacion) {
+            confirmacion.replaceChildren();
+            agregarParrafoSeguro(confirmacion, "No se pudo conectar con el servidor. Intentá de nuevo en unos segundos.", "#e74c3c");
+        }
         console.error(err);
     });
 }
