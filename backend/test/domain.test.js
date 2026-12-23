@@ -35,6 +35,7 @@ test("normaliza solicitud y no incorpora el total enviado por el navegador", () 
 test("rechaza butacas duplicadas y cantidades manipuladas", () => {
   assert.throws(() => normalizeReservation({ ...valid, butacasSeleccionadas: ["asiento-1", "asiento-1"] }));
   assert.throws(() => normalizeReservation({ ...valid, cantidadButacas: 3 }));
+  assert.throws(() => normalizeReservation({ ...valid, butacasSeleccionadas: ["asiento-1", "seat-99"] }));
 });
 
 test("rechaza modalidad exclusiva con butacas individuales", () => {
