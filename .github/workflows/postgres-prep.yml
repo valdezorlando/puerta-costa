@@ -65,6 +65,9 @@ jobs:
       - name: Apply migrations to ephemeral PostgreSQL
         working-directory: backend
         run: npm run migrate
+      - name: Verify migrations are idempotent
+        working-directory: backend
+        run: npm run migrate
       - name: Check syntax and run HTTP integration/unit tests
         working-directory: backend
         run: |
