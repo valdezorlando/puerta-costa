@@ -30,6 +30,7 @@ jobs:
       STAGING_BASIC_PASSWORD: ci-only-stage-passphrase-2026-tests-strong
       ADMIN_BOOTSTRAP_TOKEN: ci-only-bootstrap-token-never-use-outside-actions
       PUBLIC_BASE_URL: https://puerta-costa.test
+      DETOUR_CONSENT_THRESHOLD_MINUTES: "15"
     services:
       postgres:
         image: postgres:17
