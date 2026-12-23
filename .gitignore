@@ -6,6 +6,11 @@
 !.env.example
 !**/.env.example
 
+# Cloudflare local secrets and generated state
+.dev.vars
+.dev.vars.*
+.wrangler/
+
 # Dependencies
 node_modules/
 **/node_modules/
