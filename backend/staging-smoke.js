@@ -101,7 +101,7 @@ async function main() {
     });
 
     const tableResult = await client.query(
-      "SELECT name, to_regclass('public.' || name) IS NOT NULL AS present FROM unnest($1::text[]) AS name",
+      "SELECT name, to_regclass('public.' || name) IS NOT NULL AS present FROM unnest($1::text[]) AS t(name)",
       [REQUIRED_TABLES]
     );
     const missingTables = tableResult.rows.filter((row) => !row.present).map((row) => row.name);
