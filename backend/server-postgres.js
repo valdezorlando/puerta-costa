@@ -34,6 +34,37 @@ app.use((req, res, next) => {
   next();
 });
 if (process.env.TRUST_PROXY === "true") app.set("trust proxy", 1);
+
+const stagingMode = process.env.APP_STAGE === "staging";
+if (stagingMode && (
+  typeof process.env.STAGING_BASIC_USER !== "string" || !process.env.STAGING_BASIC_USER ||
+  typeof process.env.STAGING_BASIC_PASSWORD !== "string" || process.env.STAGING_BASIC_PASSWORD.length < 24
+)) {
+  throw new Error("Staging requiere credenciales Basic Auth configuradas (contraseña mínima de 24 caracteres)");
+}
+app.use((req, res, next) => {
+  if (!stagingMode || req.path === "/health") return next();
+  const header = req.get("authorization") || "";
+  const match = /^Basic\s+([A-Za-z0-9+/=]+)$/i.exec(header);
+  let suppliedUser = "";
+  let suppliedPassword = "";
+  if (match) {
+    try {
+      const decoded = Buffer.from(match[1], "base64").toString("utf8");
+      const separator = decoded.indexOf(":");
+      if (separator >= 0) {
+        suppliedUser = decoded.slice(0, separator);
+        suppliedPassword = decoded.slice(separator + 1);
+      }
+    } catch (_) {}
+  }
+  if (safeEqualText(suppliedUser, process.env.STAGING_BASIC_USER) &&
+      safeEqualText(suppliedPassword, process.env.STAGING_BASIC_PASSWORD)) return next();
+  res.setHeader("WWW-Authenticate", 'Basic realm="Puerta Costa staging", charset="UTF-8"');
+  res.setHeader("Cache-Control", "no-store");
+  return res.status(401).send("Entorno de pruebas protegido.");
+});
+
 app.use(express.json({ limit: "32kb" }));
 app.use((req, res, next) => req.path.startsWith("/backend/") ? res.sendStatus(404) : next());
 app.use(express.static(path.join(__dirname, ".."), {
