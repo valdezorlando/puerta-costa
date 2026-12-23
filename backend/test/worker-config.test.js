@@ -10,6 +10,7 @@ const config = JSON.parse(fs.readFileSync(path.join(root, "wrangler.jsonc"), "ut
 const assetsIgnore = fs.readFileSync(path.join(root, ".assetsignore"), "utf8");
 const gitIgnore = fs.readFileSync(path.join(root, ".gitignore"), "utf8");
 const worker = fs.readFileSync(path.join(root, "worker.mjs"), "utf8");
+const serverSource = fs.readFileSync(path.join(root, "backend/server-postgres.js"), "utf8");
 
 test("Cloudflare staging binds only the verified Hyperdrive and routes assets through the Worker", () => {
   assert.equal(config.name, "puerta-costa-staging");
@@ -50,4 +51,5 @@ test("Worker binds request-scoped PostgreSQL and protected static assets", () =>
   assert.match(worker, /handleAsNodeRequest\(PORT, request\)/);
   assert.match(worker, /setStaticAssetsBinding\(env\.ASSETS\)/);
   assert.match(worker, /process\.env\.PC_WORKERS_RUNTIME !== "1"/);
+  assert.match(serverSource, /typeof __dirname === "string"/);
 });
