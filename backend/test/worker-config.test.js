@@ -13,10 +13,10 @@ const worker = fs.readFileSync(path.join(root, "worker.mjs"), "utf8");
 const serverSource = fs.readFileSync(path.join(root, "backend/server-postgres.js"), "utf8");
 
 test("Cloudflare staging binds only the verified Hyperdrive and routes assets through the Worker", () => {
-  assert.equal(config.name, "puerta-costa-staging");
+  assert.equal(config.name, "puerta-costa");
   assert.equal(config.account_id, "bac4a1a0d5ebf74b9134fa6c659bade7");
   assert.equal(config.main, "./worker.mjs");
-  assert.equal(config.workers_dev, true);
+  assert.equal(config.workers_dev, false);
   assert.equal(config.preview_urls, false);
   assert.equal(config.vars.PC_WORKERS_RUNTIME, "1");
   assert.equal(config.assets.binding, "ASSETS");
