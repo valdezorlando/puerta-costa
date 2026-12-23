@@ -11,10 +11,10 @@ npm ci
 npm run check
 npm test
 npm run migrate
-npm run start:postgres
+npm start
 ```
 
-El comando `start:postgres` ejecuta `server-postgres.js`. El comando de inicio actual de SQLite no se reemplaza hasta superar las pruebas de integración y recibir aprobación de publicación.
+El comando `npm start` ejecuta el backend PostgreSQL (`server-postgres.js`). `npm run start:postgres` se conserva como alias. El punto de entrada SQLite heredado (`node index.js`) está deshabilitado en esta rama y no debe usarse. Estos cambios sólo pertenecen a `security/audit-hardening`; no modifican ni despliegan producción.
 
 ## Variables de entorno
 
