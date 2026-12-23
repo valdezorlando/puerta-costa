@@ -1,0 +1,234 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+if (!process.env.DATABASE_URL) {
+  test("HTTP integration suite requires a PostgreSQL DATABASE_URL", { skip: true }, () => {});
+} else {
+  process.env.PUBLIC_BASE_URL ||= "https://puerta-costa.test";
+  const { app } = require("../server-postgres");
+  const { pool } = require("../db");
+  let server;
+  let base;
+
+  const request = async (path, options = {}) => {
+    const headers = { ...(options.headers || {}) };
+    if (options.cookie) headers.Cookie = options.cookie;
+    if (options.body !== undefined && !Buffer.isBuffer(options.body)) headers["Content-Type"] = "application/json";
+    const response = await fetch(base + path, {
+      method: options.method || "GET",
+      headers,
+      body: options.body === undefined ? undefined : Buffer.isBuffer(options.body) ? options.body : JSON.stringify(options.body)
+    });
+    return { response, data: await response.json().catch(() => ({})) };
+  };
+  const futureDate = (days) => {
+    const date = new Date();
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+  };
+  const authHeaders = (csrf) => ({ "X-CSRF-Token": csrf });
+
+  test("API HTTP: auth/CSRF, reserva, asignación, transferencia, viaje y reseñas", async () => {
+    await new Promise((resolve) => { server = app.listen(0, "127.0.0.1", resolve); });
+    base = "http://127.0.0.1:" + server.address().port;
+    try {
+      const health = await request("/health");
+      assert.equal(health.response.status, 200);
+      assert.equal(health.data.storage, "postgresql");
+
+      for (const path of ["/admin/reservas", "/admin/flota", "/admin/pagos", "/admin/resenas", "/admin/ubicaciones", "/chofer/me"]) {
+        const denied = await request(path);
+        assert.equal(denied.response.status, 401, path);
+      }
+
+      const badBooking = await request("/reservas", {
+        method: "POST",
+        body: { destino: "Pinamar", zona: "Constitución", nombrePasajero: "Test", telefonoPasajero: "5491100000000",
+          tipoContratacion: "butaca", butacasSeleccionadas: ["a", "a"], fechaIda: futureDate(30) }
+      });
+      assert.equal(badBooking.response.status, 400);
+
+      const boot = await request("/auth/bootstrap", {
+        method: "POST",
+        headers: { "X-Bootstrap-Token": process.env.ADMIN_BOOTSTRAP_TOKEN },
+        body: { username: "ci-admin", password: "CI-admin-password-strong-2026!" }
+      });
+      assert.equal(boot.response.status, 201);
+      const adminCookie = (boot.response.headers.get("set-cookie") || "").split(";")[0];
+      assert.match(adminCookie, /^pc_session=/);
+      const adminCsrf = boot.data.csrfToken;
+      assert.equal(boot.data.user.rol, "admin");
+
+      const secondBoot = await request("/auth/bootstrap", {
+        method: "POST", headers: { "X-Bootstrap-Token": "invalid" },
+        body: { username: "other-admin", password: "Other-admin-password-2026!" }
+      });
+      assert.equal(secondBoot.response.status, 404);
+
+      const csrfDenied = await request("/admin/viajes", {
+        method: "POST", cookie: adminCookie,
+        body: { auto: 1, fechaIda: futureDate(30), tramo: "ida", destino: "Pinamar" }
+      });
+      assert.equal(csrfDenied.response.status, 403);
+
+      const tripDate = futureDate(30);
+      const trip = await request("/admin/viajes", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { auto: 1, fechaIda: tripDate, tramo: "ida", destino: "Pinamar" }
+      });
+      assert.equal(trip.response.status, 201);
+      const tripId = trip.data.id;
+
+      const stops = await request("/admin/viajes/" + tripId + "/paradas", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { paradas: [{ orden: 1, localidad: "Pinamar" }] }
+      });
+      assert.equal(stops.response.status, 200);
+      const stopId = stops.data.paradas[0].id;
+
+      const booking = await request("/reservas", {
+        method: "POST",
+        body: { destino: "Pinamar", zona: "Constitución", tipoContratacion: "butaca",
+          cantidadButacas: 1, butacasSeleccionadas: ["ci-seat-1"], fechaIda: tripDate,
+          mascota: false, nombrePasajero: "Pasajero CI", telefonoPasajero: "5491100000000",
+          total: 1, extras: { reposera: true } }
+      });
+      assert.equal(booking.response.status, 201);
+      assert.equal(booking.data.estado, "solicitud");
+      assert.match(booking.data.mensaje, /Todavía no está confirmada/);
+      const reservationId = booking.data.id;
+
+      const assignment = await request("/admin/reservas/" + reservationId + "/asignacion", {
+        method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { viajeId: Number(tripId), paradaId: Number(stopId), tramo: "ida" }
+      });
+      assert.equal(assignment.response.status, 200);
+      assert.equal(assignment.data.estado_reserva, "pendiente_confirmacion");
+
+      const duplicate = await request("/admin/reservas/" + reservationId + "/asignacion", {
+        method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { viajeId: Number(tripId), paradaId: Number(stopId), tramo: "ida" }
+      });
+      assert.equal(duplicate.response.status, 409);
+
+      const prematurePayment = await request("/admin/reservas/" + reservationId + "/solicitar-transferencia", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf), body: {}
+      });
+      assert.equal(prematurePayment.response.status, 409);
+
+      const price = await request("/admin/reservas/" + reservationId, {
+        method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { total: 100000, precioConfirmado: true }
+      });
+      assert.equal(price.response.status, 200);
+
+      const payment = await request("/admin/reservas/" + reservationId + "/solicitar-transferencia", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf), body: {}
+      });
+      assert.equal(payment.response.status, 201);
+      assert.equal(payment.data.importe, 20000);
+      assert.equal(payment.data.alias, "envara2027");
+      const paymentToken = new URL(payment.data.enlace).searchParams.get("token");
+      const details = await request("/pagos/detalle?token=" + encodeURIComponent(paymentToken));
+      assert.equal(details.response.status, 200);
+      assert.equal(details.data.importe, 20000);
+      assert.equal(details.response.headers.get("cache-control"), "no-store");
+      assert.equal(details.response.headers.get("referrer-policy"), "no-referrer");
+
+      const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/XioAAAAASUVORK5CYII=", "base64");
+      const uploaded = await request("/pagos/comprobante", {
+        method: "POST", headers: { "Content-Type": "image/png", "X-Upload-Token": paymentToken, "X-File-Name": "receipt.png" }, body: png
+      });
+      assert.equal(uploaded.response.status, 201);
+
+      const payments = await request("/admin/pagos", { cookie: adminCookie });
+      assert.equal(payments.response.status, 200);
+      assert.equal(payments.data.length, 1);
+      const paymentId = payments.data[0].id;
+      assert.ok(payments.data[0].comprobanteId);
+      const download = await request("/admin/pagos/" + paymentId + "/comprobante", { cookie: adminCookie });
+      assert.equal(download.response.status, 200);
+      assert.equal(download.response.headers.get("cache-control"), "private, no-store");
+
+      const paid = await request("/admin/pagos/" + paymentId + "/revision", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf), body: { estado: "aprobado" }
+      });
+      assert.equal(paid.response.status, 200);
+      assert.equal(paid.data.estado, "aprobado");
+
+      const confirmed = await request("/admin/reservas/" + reservationId, {
+        method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf), body: { estado: "confirmada" }
+      });
+      assert.equal(confirmed.response.status, 200);
+
+      const driver = await request("/admin/choferes", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { username: "ci-driver", password: "CI-driver-password-strong-2026!", auto: 1 }
+      });
+      assert.equal(driver.response.status, 201);
+      const driverLogin = await request("/auth/login", {
+        method: "POST", body: { username: "ci-driver", password: "CI-driver-password-strong-2026!" }
+      });
+      assert.equal(driverLogin.response.status, 200);
+      const driverCookie = (driverLogin.response.headers.get("set-cookie") || "").split(";")[0];
+      const driverCsrf = driverLogin.data.csrfToken;
+      const driverForbidden = await request("/admin/reservas", { cookie: driverCookie });
+      assert.equal(driverForbidden.response.status, 403);
+
+      const driverTrips = await request("/chofer/me", { cookie: driverCookie });
+      assert.equal(driverTrips.response.status, 200);
+      assert.ok(driverTrips.data.some((item) => item.auto === 1));
+
+      const started = await request("/chofer/viajes/" + tripId + "/estado", {
+        method: "POST", cookie: driverCookie, headers: authHeaders(driverCsrf), body: { estado: "en_curso" }
+      });
+      assert.equal(started.response.status, 200);
+      const pickedUp = await request("/chofer/reservas/" + reservationId + "/recoger", {
+        method: "POST", cookie: driverCookie, headers: authHeaders(driverCsrf), body: { viajeId: Number(tripId) }
+      });
+      assert.equal(pickedUp.response.status, 200);
+      const finished = await request("/chofer/viajes/" + tripId + "/estado", {
+        method: "POST", cookie: driverCookie, headers: authHeaders(driverCsrf), body: { estado: "finalizado" }
+      });
+      assert.equal(finished.response.status, 200);
+
+      const invite = await request("/admin/reservas/" + reservationId + "/invitacion-resena", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf), body: {}
+      });
+      assert.equal(invite.response.status, 201);
+      const reviewToken = new URL(invite.data.invitacion).searchParams.get("token");
+      const review = await request("/resenas", {
+        method: "POST", body: { token: reviewToken, puntaje: 5, comentario: "Viaje puntual y muy bueno", nombrePublico: "Pasajero CI" }
+      });
+      assert.equal(review.response.status, 201);
+      assert.equal(review.data.resena.estado, "pendiente");
+
+      const hiddenUntilModeration = await request("/resenas");
+      assert.equal(hiddenUntilModeration.response.status, 200);
+      assert.equal(hiddenUntilModeration.data.length, 0);
+      const pending = await request("/admin/resenas?estado=pendiente", { cookie: adminCookie });
+      assert.equal(pending.response.status, 200);
+      assert.equal(pending.data.length, 1);
+      const reviewId = pending.data[0].id;
+
+      const published = await request("/admin/resenas/" + reviewId + "/moderacion", {
+        method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf), body: { estado: "publicada" }
+      });
+      assert.equal(published.response.status, 200);
+      const reply = await request("/admin/resenas/" + reviewId + "/respuesta", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { respuesta: "Gracias por viajar con Puerta Costa." }
+      });
+      assert.equal(reply.response.status, 200);
+      const visible = await request("/resenas");
+      assert.equal(visible.response.status, 200);
+      assert.equal(visible.data.length, 1);
+      assert.equal(visible.data[0].respuesta, "Gracias por viajar con Puerta Costa.");
+    } finally {
+      await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+      await pool.end();
+    }
+  });
+}
