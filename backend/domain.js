@@ -63,9 +63,17 @@ function normalizeReservation(input) {
     throw new Error("La cantidad de butacas no coincide con la selección");
   }
   const mascota = input.mascota === true || input.mascota === "true" || input.mascota === "si";
+  const extrasInput = input.extras === undefined ? {} : input.extras;
+  if (!extrasInput || typeof extrasInput !== "object" || Array.isArray(extrasInput) ||
+      Object.keys(extrasInput).some((key) => !["reposera", "carpa", "heladerita", "maletaAdicional"].includes(key))) {
+    throw new Error("Extras de equipaje inválidos");
+  }
+  const extras = Object.fromEntries(["reposera", "carpa", "heladerita", "maletaAdicional"].map((key) => [
+    key, [true, "true", "si", "on", "1"].includes(extrasInput[key])
+  ]));
   return {
     destino, zona, tipoContratacion, cantidadButacas, butacasSeleccionadas: seats,
-    fechaIda, fechaVuelta, mascota, nombrePasajero, telefonoPasajero,
+    fechaIda, fechaVuelta, mascota, extras, nombrePasajero, telefonoPasajero,
     direccionOrigen: typeof input.direccionOrigen === "string" ? input.direccionOrigen.trim().slice(0, 300) : null,
     latOrigen: optionalCoordinate(input.latOrigen, -90, 90, "Latitud de origen"),
     lngOrigen: optionalCoordinate(input.lngOrigen, -180, 180, "Longitud de origen"),
