@@ -30,8 +30,10 @@ function normalizeReservation(input) {
   const destino = text(input.destino, "Destino", 120);
   const zona = text(input.zona, "Origen", 120);
   const nombrePasajero = text(input.nombrePasajero, "Nombre", 120);
-  const telefonoPasajero = text(input.telefonoPasajero, "Teléfono", 40);
-  if (!/^[+0-9 ()-]{7,40}$/.test(telefonoPasajero)) throw new Error("Teléfono inválido");
+  const telefonoPasajero = typeof input.telefonoPasajero === "string" ? input.telefonoPasajero.trim() : "";
+  if (telefonoPasajero.length > 40 || (telefonoPasajero && !/^[+0-9 ()-]{7,40}$/.test(telefonoPasajero))) {
+    throw new Error("Teléfono inválido");
+  }
   const tipoContratacion = input.tipoContratacion;
   if (!["butaca", "exclusivo"].includes(tipoContratacion)) {
     throw new Error("Modalidad de contratación inválida");
@@ -75,7 +77,7 @@ function normalizeReservation(input) {
   ]));
   return {
     destino, zona, tipoContratacion, cantidadButacas, butacasSeleccionadas: seats,
-    fechaIda, fechaVuelta, mascota, extras, nombrePasajero, telefonoPasajero,
+    fechaIda, fechaVuelta, mascota, extras, nombrePasajero, telefonoPasajero: telefonoPasajero || null,
     direccionOrigen: typeof input.direccionOrigen === "string" ? input.direccionOrigen.trim().slice(0, 300) : null,
     latOrigen: optionalCoordinate(input.latOrigen, -90, 90, "Latitud de origen"),
     lngOrigen: optionalCoordinate(input.lngOrigen, -180, 180, "Longitud de origen"),
