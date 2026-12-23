@@ -125,7 +125,7 @@ $("form-chofer").addEventListener("submit",async(event)=>{
    auto:Number($("auto-chofer").value)
   })});
   $("form-chofer").reset();
-  status("Cuenta de chofer creada y asignada al Auto "+result.auto+". Entregá la contraseña inicial por un canal privado y pedile cambiarla en el primer acceso cuando esa función esté habilitada.","success");
+  status("Cuenta de chofer creada y asignada al Auto "+result.auto+". Entregá la contraseña inicial por un canal privado y pedile cambiarla al ingresar por primera vez.","success");
  }catch(error){status(error.message,"error");}
 });
 
