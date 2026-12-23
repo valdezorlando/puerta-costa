@@ -85,7 +85,11 @@ if (!process.env.DATABASE_URL) {
       for (const path of ["/admin/reservas", "/admin/flota", "/admin/pagos", "/admin/resenas", "/admin/ubicaciones", "/chofer/me"]) {
         const denied = await request(path);
         assert.equal(denied.response.status, 401, path);
+        assert.equal(denied.response.headers.get("cache-control"), "no-store", path);
+        assert.equal(denied.response.headers.get("referrer-policy"), "no-referrer", path);
       }
+      const privateSession = await request("/auth/session");
+      assert.equal(privateSession.response.headers.get("cache-control"), "no-store");
 
       const badBooking = await request("/reservas", {
         method: "POST",
