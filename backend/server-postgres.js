@@ -7,12 +7,14 @@ const path = require("node:path");
 const { promisify } = require("node:util");
 const { pool, withTransaction } = require("./db");
 const { normalizeReservation } = require("./domain");
+const { createRoutingClient, validateCoordinates } = require("./routing");
 
 const scrypt = promisify(crypto.scrypt);
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 const COOKIE_NAME = "pc_session";
+const routingClient = createRoutingClient();
 const allowedOrigins = new Set((process.env.ALLOWED_ORIGINS || "")
   .split(",").map((value) => value.trim()).filter(Boolean));
 
@@ -483,6 +485,179 @@ app.post("/admin/viajes/:id/paradas", requireAuth, requireRole("admin"), require
   }
 });
 
+
+app.post("/admin/reservas/:id/evaluar-recorrido", requireAuth, requireRole("admin"), requireCsrf, async (req, res, next) => {
+  try {
+    const { originalCoordinates, proposedCoordinates } = req.body || {};
+    // Las coordenadas deben ser explícitas y revisadas por administración.
+    const original = validateCoordinates(originalCoordinates);
+    const proposed = validateCoordinates(proposedCoordinates);
+    const reservation = await pool.query(
+      "SELECT id, estado_reserva FROM reservas WHERE id=$1",
+      [req.params.id]
+    );
+    if (!reservation.rowCount || ["cancelada", "finalizada"].includes(reservation.rows[0].estado_reserva)) {
+      return res.status(409).json({ error: "La solicitud no está disponible para evaluar un recorrido" });
+    }
+    const assessment = await routingClient.assessDetour(original, proposed, 15);
+    if (!assessment.requiresPassengerConsent) {
+      await pool.query(
+        `UPDATE reservas SET recorrido_extendido_minutos=$1, acepta_recorrido_extendido=FALSE,
+          desvio_estado='no_requerido', desvio_token_hash=NULL, desvio_token_expira_en=NULL,
+          viaje_alternativo_id=NULL, fecha_alternativa_ofrecida=NULL,
+          fecha_alternativa_confirmada=FALSE WHERE id=$2`,
+        [assessment.extraMinutes, req.params.id]
+      );
+      return res.json({ ...assessment, estado: "no_requerido", mensaje: "El desvío calculado no alcanza el umbral de 15 minutos." });
+    }
+    const baseUrl = process.env.PUBLIC_BASE_URL;
+    if (!baseUrl || !/^https:\/\//i.test(baseUrl)) {
+      await pool.query("UPDATE reservas SET desvio_estado='revision_manual' WHERE id=$1", [req.params.id]);
+      return res.status(503).json({ error: "Falta configurar la URL HTTPS para solicitar el consentimiento del pasajero. La asignación queda en revisión manual." });
+    }
+    const token = crypto.randomBytes(32).toString("base64url");
+    await pool.query(
+      `UPDATE reservas SET recorrido_extendido_minutos=$1, acepta_recorrido_extendido=FALSE,
+        desvio_estado='pendiente', desvio_token_hash=$2,
+        desvio_token_expira_en=NOW()+INTERVAL '48 hours',
+        viaje_alternativo_id=NULL, fecha_alternativa_ofrecida=NULL,
+        fecha_alternativa_confirmada=FALSE WHERE id=$3`,
+      [assessment.extraMinutes, sha256(token), req.params.id]
+    );
+    res.status(201).json({
+      ...assessment,
+      estado: "pendiente",
+      consentimientoUrl: baseUrl.replace(/\/$/, "") + "/recorrido.html?token=" + encodeURIComponent(token),
+      mensaje: "Se requiere aceptación expresa del pasajero antes de asignar este recorrido."
+    });
+  } catch (error) {
+    if (error.code === "ROUTING_NOT_CONFIGURED" || error.code === "ROUTING_PROVIDER_ERROR" ||
+        error.code === "ROUTING_INVALID_RESPONSE" || error.name === "AbortError") {
+      try { await pool.query("UPDATE reservas SET desvio_estado='revision_manual' WHERE id=$1", [req.params.id]); } catch (_) {}
+      return res.status(503).json({ error: "No se pudo verificar el recorrido. La reserva queda en revisión manual; no se estimará un tiempo." });
+    }
+    if (error.message && /coordenad|puntos|umbral/i.test(error.message)) return res.status(400).json({ error: error.message });
+    next(error);
+  }
+});
+
+app.get("/recorridos/consentimiento", async (req, res, next) => {
+  try {
+    const token = req.query.token;
+    if (typeof token !== "string" || token.length < 32 || token.length > 128) {
+      return res.status(400).json({ error: "Enlace de consentimiento inválido" });
+    }
+    const result = await pool.query(
+      `SELECT r.desvio_estado AS estado, r.recorrido_extendido_minutos AS "minutosExtra",
+        r.fecha_alternativa_ofrecida AS "fechaAlternativa", r.destino,
+        v.destino AS "destinoAlternativo"
+       FROM reservas r LEFT JOIN viajes v ON v.id=r.viaje_alternativo_id
+       WHERE r.desvio_token_hash=$1 AND r.desvio_token_expira_en>NOW()
+         AND r.desvio_estado IN ('pendiente','alternativa_ofrecida')`,
+      [sha256(token)]
+    );
+    if (!result.rowCount) return res.status(410).json({ error: "El enlace venció o ya fue utilizado" });
+    const row = result.rows[0];
+    res.setHeader("Cache-Control", "no-store");
+    res.json({
+      estado: row.estado,
+      destino: row.destino,
+      minutosExtra: row.minutosExtra,
+      fechaAlternativa: row.fechaAlternativa,
+      destinoAlternativo: row.destinoAlternativo
+    });
+  } catch (error) { next(error); }
+});
+
+app.post("/recorridos/consentimiento", async (req, res, next) => {
+  try {
+    const { token, aceptar } = req.body || {};
+    if (typeof token !== "string" || token.length < 32 || token.length > 128 || typeof aceptar !== "boolean") {
+      return res.status(400).json({ error: "Respuesta de consentimiento inválida" });
+    }
+    const result = await withTransaction(async (client) => {
+      const current = await client.query(
+        `SELECT id, desvio_estado FROM reservas
+         WHERE desvio_token_hash=$1 AND desvio_token_expira_en>NOW()
+           AND desvio_estado IN ('pendiente','alternativa_ofrecida') FOR UPDATE`,
+        [sha256(token)]
+      );
+      if (!current.rowCount) {
+        const error = new Error("El enlace venció o ya fue utilizado"); error.status = 410; throw error;
+      }
+      const isAlternative = current.rows[0].desvio_estado === "alternativa_ofrecida";
+      const nextState = isAlternative
+        ? (aceptar ? "alternativa_confirmada" : "rechazado")
+        : (aceptar ? "aceptado" : "rechazado");
+      await client.query(
+        `UPDATE reservas SET desvio_estado=$1, acepta_recorrido_extendido=$2,
+          fecha_alternativa_confirmada=$3, desvio_token_hash=NULL,
+          desvio_token_expira_en=NULL
+         WHERE id=$4`,
+        [nextState, !isAlternative && aceptar, isAlternative && aceptar, current.rows[0].id]
+      );
+      return nextState;
+    });
+    res.json({
+      ok: true,
+      estado: result,
+      mensaje: result === "aceptado"
+        ? "Aceptaste expresamente el recorrido extendido. Administración todavía debe asignar y confirmar el viaje."
+        : result === "alternativa_confirmada"
+          ? "Confirmaste la salida directa alternativa. Administración todavía debe asignarla y confirmar el viaje."
+          : "La propuesta fue rechazada. No se asignará ese recorrido; administración deberá ofrecer una alternativa directa."
+    });
+  } catch (error) { next(error); }
+});
+
+app.post("/admin/reservas/:id/alternativa-directa", requireAuth, requireRole("admin"), requireCsrf, async (req, res, next) => {
+  try {
+    const { viajeId, paradaId } = req.body || {};
+    if (!Number.isSafeInteger(Number(viajeId)) || Number(viajeId) <= 0 ||
+        !Number.isSafeInteger(Number(paradaId)) || Number(paradaId) <= 0) {
+      return res.status(400).json({ error: "Indicá una salida directa y su parada de destino" });
+    }
+    const baseUrl = process.env.PUBLIC_BASE_URL;
+    if (!baseUrl || !/^https:\/\//i.test(baseUrl)) {
+      return res.status(503).json({ error: "Falta configurar la URL HTTPS para ofrecer la alternativa" });
+    }
+    const token = crypto.randomBytes(32).toString("base64url");
+    const offered = await withTransaction(async (client) => {
+      const reservation = await client.query(
+        "SELECT id, fecha_ida, destino, desvio_estado FROM reservas WHERE id=$1 FOR UPDATE",
+        [req.params.id]
+      );
+      if (!reservation.rowCount || !["rechazado", "alternativa_ofrecida"].includes(reservation.rows[0].desvio_estado)) {
+        const error = new Error("La reserva no está esperando una alternativa directa"); error.status = 409; throw error;
+      }
+      const trip = await client.query(
+        `SELECT v.id, v.fecha_ida, v.tramo, p.localidad
+         FROM viajes v JOIN viaje_paradas p ON p.viaje_id=v.id
+         WHERE v.id=$1 AND p.id=$2 AND v.tramo='ida' AND v.estado='no_iniciado'
+           AND lower(p.localidad)=lower($3) AND v.fecha_ida>$4`,
+        [viajeId, paradaId, reservation.rows[0].destino, reservation.rows[0].fecha_ida]
+      );
+      if (!trip.rowCount) {
+        const error = new Error("La salida debe ser futura, directa al destino solicitado y todavía no iniciada"); error.status = 409; throw error;
+      }
+      await client.query(
+        `UPDATE reservas SET desvio_estado='alternativa_ofrecida',
+          viaje_alternativo_id=$1, fecha_alternativa_ofrecida=$2,
+          fecha_alternativa_confirmada=FALSE, desvio_token_hash=$3,
+          desvio_token_expira_en=NOW()+INTERVAL '48 hours'
+         WHERE id=$4`,
+        [trip.rows[0].id, trip.rows[0].fecha_ida, sha256(token), req.params.id]
+      );
+      return trip.rows[0];
+    });
+    res.status(201).json({
+      salida: offered,
+      consentimientoUrl: baseUrl.replace(/\/$/, "") + "/recorrido.html?token=" + encodeURIComponent(token),
+      mensaje: "Alternativa directa ofrecida. No se asignará hasta que el pasajero confirme."
+    });
+  } catch (error) { next(error); }
+});
+
 app.patch("/admin/reservas/:id/asignacion", requireAuth, requireRole("admin"), requireCsrf, async (req, res, next) => {
   try {
     const { viajeId, tramo, paradaId } = req.body || {};
@@ -502,8 +677,15 @@ app.patch("/admin/reservas/:id/asignacion", requireAuth, requireRole("admin"), r
            estado_reserva='pendiente_confirmacion'
        FROM viajes v JOIN viaje_paradas p ON p.viaje_id=v.id AND p.id=$4
        WHERE r.id=$1 AND v.id=$2 AND v.estado='no_iniciado'
-         AND (( $3='ida' AND r.fecha_ida=v.fecha_ida AND lower(p.localidad)=lower(r.destino))
-           OR ($3='vuelta' AND COALESCE(r.fecha_vuelta,r.fecha_ida)=v.fecha_ida AND lower(p.localidad)=lower(r.destino)))
+         AND r.desvio_estado NOT IN ('pendiente','rechazado','alternativa_ofrecida','revision_manual')
+         AND (
+           ($3='ida' AND lower(p.localidad)=lower(r.destino) AND (
+             (r.desvio_estado <> 'alternativa_confirmada' AND r.fecha_ida=v.fecha_ida)
+             OR (r.desvio_estado='alternativa_confirmada' AND r.fecha_alternativa_confirmada=TRUE
+                 AND r.viaje_alternativo_id=v.id AND r.fecha_alternativa_ofrecida=v.fecha_ida)
+           ))
+           OR ($3='vuelta' AND COALESCE(r.fecha_vuelta,r.fecha_ida)=v.fecha_ida AND lower(p.localidad)=lower(r.destino))
+         )
        RETURNING r.id, r.auto, r.auto_vuelta, r.viaje_id, r.viaje_vuelta_id,
                  r.parada_id, r.parada_vuelta_id, r.estado_reserva`,
       [req.params.id, viajeId, tramo, paradaId]
