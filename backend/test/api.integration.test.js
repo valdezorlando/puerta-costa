@@ -30,7 +30,11 @@ if (!process.env.DATABASE_URL) {
   ).toString("base64");
 
   const request = async (path, options = {}) => {
-    const headers = { Authorization: stagingAuthorization, ...(options.headers || {}) };
+    const headers = {
+      Authorization: stagingAuthorization,
+      Origin: process.env.PUBLIC_BASE_URL,
+      ...(options.headers || {})
+    };
     if (options.cookie) headers.Cookie = options.cookie;
     if (options.body !== undefined && !Buffer.isBuffer(options.body)) headers["Content-Type"] = "application/json";
     const response = await fetch(base + path, {
@@ -135,6 +139,25 @@ if (!process.env.DATABASE_URL) {
         body: { auto: 1, fechaIda: futureDate(30), tramo: "ida", destino: "Pinamar" }
       });
       assert.equal(csrfDenied.response.status, 403);
+
+      const foreignOriginDenied = await request("/admin/viajes", {
+        method: "POST", cookie: adminCookie,
+        headers: { ...authHeaders(adminCsrf), Origin: "https://attacker.example" },
+        body: { auto: 1, fechaIda: futureDate(30), tramo: "ida", destino: "Pinamar" }
+      });
+      assert.equal(foreignOriginDenied.response.status, 403);
+
+      const missingOriginDenied = await fetch(base + "/admin/viajes", {
+        method: "POST",
+        headers: {
+          Authorization: stagingAuthorization,
+          Cookie: adminCookie,
+          "Content-Type": "application/json",
+          "X-CSRF-Token": adminCsrf
+        },
+        body: JSON.stringify({ auto: 1, fechaIda: futureDate(30), tramo: "ida", destino: "Pinamar" })
+      });
+      assert.equal(missingOriginDenied.status, 403);
 
       const invalidTripDate = await request("/admin/viajes", {
         method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
