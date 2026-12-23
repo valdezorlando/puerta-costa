@@ -349,3 +349,9 @@ La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a a
 - Render sigue sin mostrar servicios asociados al workspace consultado; no hay staging operativo verificable desde esta conexión.
 - No se verificaron DNS, certificado TLS del dominio público, cabeceras reales, credenciales de Neon, proveedor ORS real ni permisos del administrador inicial.
 - Los pagos de Mercado Pago continúan deshabilitados. No se habilitó producción ni se modificó el DNS.
+### P0/P1 — TLS PostgreSQL inmune a parámetros inseguros en DATABASE_URL
+- La documentación oficial de node-postgres indica que sslmode, sslcert, sslkey y sslrootcert en connectionString pueden sustituir el objeto ssl suministrado por la aplicación. Para evitar que sslmode=no-verify o ssl=0 debiliten la conexión, se separó la construcción del pool en backend/db-config.js y se eliminan los parámetros TLS de la URL antes de crear el Pool.
+- La validación del certificado queda obligatoria en todos los entornos excepto el PostgreSQL efímero de pruebas (NODE_ENV=test y PGSSL=disable). PGSSL_REJECT_UNAUTHORIZED ya no puede desactivarla. Una CA privada debe entregarse por PGSSL_CA.
+- backend/test/db-security.test.js prueba que sslmode=no-verify, ssl=0, PGSSL=disable y PGSSL_REJECT_UNAUTHORIZED=false no pueden degradar TLS fuera de test; también valida CA custom y URLs inválidas.
+- Verificación: npm test debe incluir cinco pruebas de configuración TLS; después, staging debe conectar a Neon sin parámetros SSL en DATABASE_URL (se eliminan automáticamente) y fallar ante certificados no confiables.
+- Referencia técnica: documentación oficial node-postgres SSL: https://github.com/brianc/node-postgres-docs/blob/master/content/features/6-ssl.mdx
