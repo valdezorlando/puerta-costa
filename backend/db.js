@@ -1,28 +1,9 @@
 "use strict";
 
 const { Pool } = require("pg");
+const { buildPoolOptions } = require("./db-config");
 
-if (!process.env.DATABASE_URL) {
-  throw new Error("Falta configurar DATABASE_URL para PostgreSQL");
-}
-
-// Sólo la suite local/CI puede desactivar TLS explícitamente.
-// En producción la validación del certificado siempre permanece activa.
-const testWithoutTls = process.env.NODE_ENV === "test" && process.env.PGSSL === "disable";
-const ssl = testWithoutTls
-  ? false
-  : {
-      rejectUnauthorized: process.env.NODE_ENV === "production" ||
-        process.env.PGSSL_REJECT_UNAUTHORIZED !== "false"
-    };
-
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  max: Number(process.env.PG_POOL_MAX || 10),
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 10000,
-  ssl
-});
+const pool = new Pool(buildPoolOptions());
 
 pool.on("error", (error) => {
   console.error("Error inesperado en una conexión PostgreSQL inactiva:", error.message);
