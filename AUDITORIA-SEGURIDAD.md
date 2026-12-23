@@ -321,3 +321,7 @@ La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a a
 - Las acciones actions/checkout y actions/setup-node quedaron fijadas a commits SHA inmutables de sus releases estables actuales (checkout v7.0.1 y setup-node v7.2.0).
 - Se quitó el checkout explícito de la rama viva; GitHub Actions ahora usa el commit exacto que disparó esa ejecución, evitando que dos ejecuciones concurrentes prueben accidentalmente un HEAD posterior.
 - Verificación: revisar el workflow y confirmar que las acciones usan SHA completo y que checkout no especifica la rama de trabajo. La ejecución del commit debe terminar con npm ci, npm audit, migraciones, check y test exitosos.
+### P1 — no almacenar respuestas de APIs privadas
+- El middleware agrega Cache-Control: no-store y Referrer-Policy: no-referrer en lecturas y escrituras de las rutas /auth/, /admin/, /chofer/, /pagos/, /recorridos/ y /reservas/.
+- Esto cierra el caso de respuestas GET privadas que antes podían depender del comportamiento de caché predeterminado del navegador/proxy.
+- La prueba HTTP ahora exige ambas cabeceras en endpoints admin y chofer que devuelven 401 sin sesión, y no-store en la sesión. La verificación debe repetirse también en llamadas autenticadas durante staging.
