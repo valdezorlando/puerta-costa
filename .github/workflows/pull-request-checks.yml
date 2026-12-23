@@ -110,6 +110,8 @@ jobs:
           unset PGPASSWORD
           RUNTIME_CREATE=$(PGPASSWORD=worker-ci-runtime-password-2026 psql -h 127.0.0.1 -U pc_staging_runtime -d puerta_costa_worker_test -Atqc "SELECT has_schema_privilege(current_user,'public','CREATE')")
           test "$RUNTIME_CREATE" = "f"
+          RUNTIME_RESTRICTIONS=$(PGPASSWORD=worker-ci-runtime-password-2026 psql -h 127.0.0.1 -U pc_staging_runtime -d puerta_costa_worker_test -Atqc "SELECT NOT has_table_privilege(current_user,'public.schema_migrations','INSERT') AND NOT has_table_privilege(current_user,'public.schema_migrations','UPDATE') AND NOT has_table_privilege(current_user,'public.schema_migrations','DELETE') AND NOT has_table_privilege(current_user,'public.pagos_eventos','UPDATE') AND NOT has_table_privilege(current_user,'public.pagos_eventos','DELETE') AND NOT has_table_privilege(current_user,'public.resenas_eventos','UPDATE') AND NOT has_table_privilege(current_user,'public.resenas_eventos','DELETE') AND NOT (SELECT rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls FROM pg_roles WHERE rolname=current_user) AND (SELECT COUNT(*)=0 FROM pg_sequences WHERE schemaname='public' AND (NOT has_sequence_privilege(current_user, format('%I.%I',schemaname,sequencename), 'USAGE') OR NOT has_sequence_privilege(current_user, format('%I.%I',schemaname,sequencename), 'SELECT')))")
+          test "$RUNTIME_RESTRICTIONS" = "t"
       - name: Build Cloudflare Worker without deploying
         working-directory: backend
         run: npx --yes wrangler@latest deploy --dry-run --outdir /tmp/puerta-costa-worker-build --config ../wrangler.jsonc
