@@ -1,6 +1,6 @@
 # Cloudflare Workers — migración de staging sin costo fijo
 
-Estado: **preparación técnica; NO desplegado**. Esta rama se creó aislada desde `security/audit-hardening`. No modifica `main`, no toca datos de Neon y no activa pagos.
+Estado: **Worker de staging desplegado, aislado y todavía no habilitado para acceso externo**. El recurso Cloudflare `puerta-costa` ejecuta el commit `9eccc31dc4eb18c45bbe9399179610d82e740e6b` desde `cloudflare/zero-cost-staging`; el último deployment figura como exitoso (versión `2e7c7d58`) y con 0% de tráfico. `workers.dev` y Preview siguen apagados. Faltan los secretos de autenticación y `PUBLIC_BASE_URL`, por lo que el smoke test remoto no puede comenzar. No modifica `main`, no usa datos reales ni habilita pagos.
 
 ## Decisión de plataforma
 
@@ -25,18 +25,17 @@ Fuentes oficiales:
 - Cloudflare documenta Express sobre Workers mediante `nodejs_compat` y la integración HTTP de `cloudflare:node`; esta rama usa `handleAsNodeRequest` para envolver cada solicitud.
 - Cloudflare documenta la conexión a Neon mediante Hyperdrive.
 - La dependencia actual `pg` es 8.16.3, que cumple la versión mínima documentada por Cloudflare para Hyperdrive.
-- El backend actual usa Express 5, CommonJS, `pg.Pool` global, `express.static` con lectura desde disco y un `app.listen()` condicionado a `require.main`.
+- El backend conserva Express 5 y CommonJS; en Workers usa un adaptador `pg.Client` por solicitud con `AsyncLocalStorage` y Static Assets detrás de middleware. El pool tradicional se mantiene para ejecución Node.
 
-## Bloqueos de adaptación que deben resolverse antes de desplegar
+## Riesgos y verificaciones pendientes
 
-1. **Ciclo de vida del servidor:** el entrypoint Worker debe enrutar cada solicitud con `handleAsNodeRequest`; no debe depender del arranque tradicional del proceso Node.
-2. **Configuración por request/runtime:** los bindings de Cloudflare (Hyperdrive y secretos) no son variables de entorno Node ordinarias. Hay que inyectarlos de forma segura antes de inicializar el backend, sin filtrar secretos ni mezclar configuraciones entre requests.
-3. **PostgreSQL:** Cloudflare recomienda crear un `pg.Client` por request y dejar que Hyperdrive gestione el pool del origen. El `backend/db.js` actual crea un `pg.Pool` global y requiere una adaptación y pruebas específicas. No desplegar el pool actual sin verificar su comportamiento en Workers.
-4. **Archivos estáticos:** `express.static` depende del filesystem del proyecto. En Workers los HTML, JS, CSS e imágenes deben servirse desde Static Assets con una allowlist estricta. Nunca publicar `backend/`, migraciones, documentación privada, archivos de entorno o código interno.
-5. **Seguridad:** Basic Auth de staging, cabeceras, CSP Report-Only, CORS, CSRF, límites de peticiones y no-store deben aplicarse también a las rutas de Static Assets protegidas. No se debe servir `admin.html`, `bootstrap.html` ni `chofer.html` saltando el middleware.
-6. **Tiempo de CPU:** el límite gratuito de 10 ms puede ser insuficiente para ciertas operaciones de hashing scrypt y procesamiento. Hay que medir bootstrap/login y cargas representativas; no asumir compatibilidad sólo porque Express arranca.
-7. **Uploads:** los comprobantes se guardan como BYTEA en PostgreSQL; verificar memoria, límites de request y tiempo de CPU bajo Workers antes de habilitar la carga.
-8. **Servicios externos:** ORS debe permanecer deshabilitado hasta cargar una clave como secret y comprobar su uso con puntos públicos. Mercado Pago debe seguir deshabilitado.
+1. **TLS extremo a extremo:** confirmar desde el Worker, a través de Hyperdrive, que la conexión a Neon usa TLS y la identidad `pc_staging_runtime`.
+2. **CPU en Workers Free:** medir bootstrap y login con scrypt bajo el límite de 10 ms; el éxito del simulador local no prueba el presupuesto CPU real.
+3. **Uploads:** comprobar un comprobante ficticio menor a 5 MiB, uso de memoria y revisión administrativa.
+4. **Servicios externos:** ORS permanece deshabilitado hasta disponer de una clave de staging y probar rutas con puntos públicos. Mercado Pago permanece deshabilitado.
+5. **Operación:** probar reservas, asignaciones, reseñas/moderación, CSRF, roles, cookies, cabeceras, rate limit, navegación y recuperación desde backup en una rama Neon desechable.
+
+
 
 ## Arquitectura objetivo de staging
 
@@ -62,20 +61,21 @@ Fuentes oficiales:
 
 ## Situación actual
 
-Hyperdrive ya fue creado manualmente en Cloudflare y el usuario confirmó que la conexión coincide con la rama Neon `puerta-costa-staging`.
+- Worker: `puerta-costa` (nombre del recurso Cloudflare).
+- Repositorio y rama conectados: `valdezorlando/puerta-costa` / `cloudflare/zero-cost-staging`.
+- Último deployment: versión `2e7c7d58`, exitoso, commit `9eccc31dc4eb18c45bbe9399179610d82e740e6b`; tráfico asignado: 0%.
+- Hyperdrive: `puerta-costa-staging`, ID `cb13cde7552246aa9bd4f0e33c7610fc`, base `puerta_costa`, host Neon `ep-wispy-bread-b62nacdc.c-2.sa-east-1.aws.neon.tech`.
+- Neon staging: 16 migraciones aplicadas; rol runtime con LOGIN y sin superuser/CREATEDB/CREATEROLE/REPLICATION/BYPASSRLS ni CREATE sobre `public` o la base. `schema_migrations` es de solo lectura; `pagos_eventos` y `resenas_eventos` no permiten UPDATE/DELETE.
+- Las tablas funcionales están vacías: sin usuarios, reservas, viajes, reseñas, pagos ni comprobantes.
+- Variables de Cloudflare presentes: `APP_STAGE`, `DETOUR_CONSENT_THRESHOLD_MINUTES`, `NODE_ENV`, `PC_WORKERS_RUNTIME`, `STAGING_BASIC_USER`, `TRUST_PROXY`. Binding `HYPERDRIVE` presente.
+- **No hay secretos cifrados configurados**. Faltan `STAGING_BASIC_PASSWORD`, `ADMIN_BOOTSTRAP_TOKEN` y la variable `PUBLIC_BASE_URL`.
+- `workers.dev` y Preview URLs están desactivados. No hay dominios personalizados ni rutas de zona.
 
-- Configuración: `puerta-costa-staging`
-- Tipo: PostgreSQL, conexión pública.
-- ID de configuración: `cb13cde7552246aa9bd4f0e33c7610fc`
-- Base de datos: `puerta_costa`
-- Host verificado: `ep-wispy-bread-b62nacdc.c-2.sa-east-1.aws.neon.tech`
-- El panel mostraba estado `Inactivo` y cero consultas al momento de la verificación; esto es esperable antes de enlazar un Worker y no demuestra por sí solo un error de credenciales.
-
-Todavía no existe un Worker desplegado ni se ha probado una consulta real desde Cloudflare hacia Neon. La configuración Hyperdrive es un recurso existente, pero esta rama **no representa todavía un despliegue funcional**. No introducir contraseñas, API tokens o connection strings en el repositorio o en el chat.
+La configuración de Hyperdrive existe, pero todavía no se ha ejecutado una solicitud real desde el Worker a Neon. La verificación directa del conector de Neon no sustituye la prueba TLS y de consulta desde Cloudflare.
 
 ## Adaptador Worker incorporado en la rama
 
-La rama ahora incluye un primer adaptador ejecutable, todavía pendiente de validación en runtime:
+La rama incluye el adaptador Worker y pasó las pruebas automatizadas y el simulador local de Workers; la validación remota con Hyperdrive sigue pendiente:
 
 - `worker.mjs` usa el servidor HTTP de Workers con `handleAsNodeRequest` y monta la app Express existente.
 - `backend/worker-db.js` crea un `pg.Client` por solicitud, con aislamiento mediante `AsyncLocalStorage`; las consultas y transacciones de una misma solicitud comparten cliente y éste se cierra al finalizar.
@@ -101,25 +101,21 @@ El Worker no debe exponerse públicamente hasta que Basic Auth esté configurado
 El workflow ejecuta pruebas unitarias de aislamiento de conexiones y un `wrangler deploy --dry-run` para compilar el bundle sin desplegarlo. Esto no reemplaza el smoke test remoto contra Hyperdrive ni las pruebas reales de login, scrypt, reservas, pagos manuales, reseñas, assets y restauración.
 
 
-### Despliegue manual controlado de staging
+### Habilitación controlada pendiente
 
-La compilación automatizada ya se ejecuta en GitHub, pero el despliegue remoto requiere autenticar Wrangler con la cuenta Cloudflare del propietario. No se guarda ningún token en el repositorio ni en el chat.
+La integración Git de Cloudflare ya desplegó el Worker desde la rama de staging. No hace falta ejecutar Wrangler ni crear otro Worker. El recurso existe, pero sus URLs públicas siguen desactivadas y el último deployment tiene 0% de tráfico.
 
-El Worker debe existir antes de poder administrar sus secretos desde el panel. Por eso, el primer envío crea el recurso pero queda **cerrado por defecto**: sin `STAGING_BASIC_PASSWORD`, la aplicación no arranca ni entrega páginas o datos.
+Antes de habilitar `workers.dev` se deben agregar desde Workers & Pages > `puerta-costa` > Settings > Variables and Secrets:
 
-1. En la PC autorizada, desde la carpeta `backend`, ejecutar `npx --yes wrangler@4.177.0 login` y completar la autorización en Cloudflare.
-2. Ejecutar `npx --yes wrangler@4.177.0 deploy --config ../wrangler.jsonc`. El archivo apunta únicamente a `puerta-costa-staging`. Copiar la URL HTTPS `workers.dev` que entregue Wrangler. No compartirla ni habilitar pasajeros todavía.
-3. En Cloudflare > Workers y Pages > `puerta-costa-staging` > Settings > Variables and Secrets, agregar como tipo **Secret**:
-   - `STAGING_BASIC_PASSWORD`: contraseña aleatoria de al menos 24 caracteres.
-   - `ADMIN_BOOTSTRAP_TOKEN`: token aleatorio fuerte y distinto.
-4. Agregar `PUBLIC_BASE_URL` como variable con la URL HTTPS exacta de `workers.dev`, sin barra final. Dejar `ALLOWED_ORIGINS` vacío para same-origin; el Worker autoriza ese origen automáticamente. Guardar y desplegar los cambios desde el panel.
-5. Mantener `ORS_API_KEY` sin configurar si aún no se tiene una clave; el cálculo de rutas permanecerá cerrado hasta configurarla como Secret. Mercado Pago continúa deshabilitado.
-6. Abrir `/bootstrap.html` por HTTPS y crear el primer administrador con el token de inicialización y una contraseña propia de al menos 12 caracteres.
-7. Cuando el administrador se haya creado correctamente, eliminar el Secret `ADMIN_BOOTSTRAP_TOKEN` desde Settings > Variables and Secrets; el bootstrap ya no debe quedar habilitado.
-8. Ejecutar el smoke test remoto y revisar CPU de login/bootstrap bajo el límite Free antes de considerar staging aprobado.
+- Secret `STAGING_BASIC_PASSWORD`: contraseña aleatoria de al menos 24 caracteres.
+- Secret `ADMIN_BOOTSTRAP_TOKEN`: token aleatorio fuerte y distinto.
+- Variable `PUBLIC_BASE_URL`: `https://puerta-costa.lapampayelombu-bac.workers.dev` (sin barra final).
+- `STAGING_BASIC_USER` ya está presente como variable de texto (`pc-staging`).
+- No configurar `ORS_API_KEY` por ahora; dejar Mercado Pago deshabilitado.
 
-No fusionar el PR ni modificar DNS, dominio, pagos o producción durante este proceso.
+Una vez guardados los dos secretos y `PUBLIC_BASE_URL`, habilitar `workers.dev` sólo para ejecutar pruebas de staging. Basic Auth debe proteger todas las páginas y APIs salvo `/health`. Crear el primer administrador en `/bootstrap.html` con el token de inicialización; después eliminar inmediatamente `ADMIN_BOOTSTRAP_TOKEN` del panel y volver a desplegar. Mantener Preview URLs apagadas.
 
+No fusionar el PR ni modificar DNS, dominio propio, pagos o producción durante este proceso.
 
 ### Refuerzo aplicado en Neon staging (23-12-2026)
 
