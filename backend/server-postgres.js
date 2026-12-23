@@ -210,7 +210,9 @@ function clearSessionCookie(res) {
 }
 function requireCsrf(req, res, next) {
   const origin = req.get("origin");
-  if (origin && !allowedOrigins.has(origin)) return res.status(403).json({ error: "Origen no permitido" });
+  if (!origin || !allowedOrigins.has(origin)) {
+    return res.status(403).json({ error: "Se requiere un origen permitido para esta operación" });
+  }
   const supplied = req.get("x-csrf-token");
   if (!supplied || !safeEqualText(sha256(supplied), req.auth.csrf_hash)) {
     return res.status(403).json({ error: "Token CSRF inválido" });
