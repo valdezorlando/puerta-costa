@@ -68,6 +68,8 @@ if (!process.env.DATABASE_URL) {
         "/backend/db.js",
         "/backend/migrations/001_initial_schema.sql",
         "/imagenes/about.txt",
+        "/imagenes/%2e%2e%2fbackend%2fdb.js",
+        "/imagenes/%2e%2e/AUDITORIA-SEGURIDAD.md",
         "/admin%20(1).html"
       ]) {
         const privateFile = await request(privatePath);
