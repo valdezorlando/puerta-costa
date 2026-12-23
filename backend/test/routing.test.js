@@ -43,6 +43,17 @@ test("no inventa un umbral de consentimiento si no está configurado", () => {
   assert.equal(getDetourConsentThreshold("15"), 15);
 });
 
+test("el motor de rutas rechaza evaluar sin umbral explícito", async () => {
+  const client = createRoutingClient({
+    apiKey: "test-key",
+    fetchImpl: async () => { throw new Error("No debe consultar al proveedor"); }
+  });
+  await assert.rejects(
+    client.assessDetour([[-58.4, -34.6], [-57.5, -37.1]], [[-58.4, -34.6], [-57.5, -37.1]]),
+    /Umbral de desvío inválido/
+  );
+});
+
 test("activa consentimiento al alcanzar el umbral explícito", async () => {
   const durations = [3600, 4490];
   const client = createRoutingClient({
