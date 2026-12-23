@@ -1,0 +1,64 @@
+"use strict";
+let csrfToken = null;
+const $ = (id) => document.getElementById(id);
+const status = (message, kind) => { $("estado").textContent = message; $("estado").className = kind || ""; };
+async function api(url, options = {}) {
+  const headers = { ...(options.headers || {}) };
+  if (options.body) headers["Content-Type"] = "application/json";
+  if (csrfToken && !["GET","HEAD"].includes((options.method || "GET").toUpperCase())) headers["X-CSRF-Token"] = csrfToken;
+  const response = await fetch(url, { credentials: "same-origin", ...options, headers });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "No se pudo completar la operación");
+  return data;
+}
+function cell(row, value) { const td=document.createElement("td"); td.textContent=value == null ? "—" : String(value); row.appendChild(td); return td; }
+async function loadPanel() {
+  const me = await api("/auth/me");
+  if (me.user.rol !== "admin") throw new Error("Esta cuenta no tiene permisos de administrador");
+  csrfToken = (await api("/auth/csrf")).csrfToken;
+  $("login").hidden = true; $("panel").hidden = false; $("salir").hidden = false;
+  await Promise.all([loadReservations(), loadReviews(), loadFleet()]);
+}
+async function loadReservations() {
+  const rows = await api("/admin/reservas");
+  const body = $("reservas"); body.replaceChildren();
+  for (const item of rows) {
+    const tr=document.createElement("tr");
+    cell(tr,"#"+item.id);
+    cell(tr,(item.nombrePasajero || "Pasajero")+" · "+(item.telefonoPasajero || ""));
+    cell(tr,[item.zona,item.destino,item.fechaIda,item.tipoContratacion].filter(Boolean).join(" → "));
+    cell(tr,item.estado);
+    cell(tr,item.total ? "$"+item.total : "A cotizar");
+    body.appendChild(tr);
+  }
+  if (!rows.length) { const tr=document.createElement("tr"); cell(tr,"Todavía no hay solicitudes"); body.appendChild(tr); }
+}
+async function loadReviews() {
+  const rows = await api("/admin/resenas?estado=pendiente");
+  const root=$("resenas"); root.replaceChildren();
+  if (!rows.length) { root.textContent="No hay opiniones pendientes."; return; }
+  for (const review of rows) {
+    const card=document.createElement("article");
+    card.style.cssText="border:1px solid #e1e8e7;border-radius:9px;padding:14px;margin:10px 0";
+    const heading=document.createElement("h3"); heading.textContent="Reserva #"+review.reservaId+" · "+review.puntaje+"/5"; card.appendChild(heading);
+    const name=document.createElement("p"); name.textContent=review.nombrePublico || "Pasajero"; card.appendChild(name);
+    const comment=document.createElement("p"); comment.textContent=review.comentario || "(Sin comentario)"; card.appendChild(comment);
+    const reason=document.createElement("input"); reason.placeholder="Motivo interno (obligatorio si rechazás)"; reason.maxLength=500; reason.style.width="min(100%,460px)"; card.appendChild(reason);
+    const publish=document.createElement("button"); publish.textContent="Aprobar y publicar"; publish.onclick=async()=>{try{await api("/admin/resenas/"+review.id+"/moderacion",{method:"PATCH",body:JSON.stringify({estado:"publicada"})});await loadReviews();status("Opinión publicada.","success");}catch(e){status(e.message,"error");}}; card.appendChild(publish);
+    const reject=document.createElement("button"); reject.textContent="Rechazar"; reject.className="secundario"; reject.onclick=async()=>{try{await api("/admin/resenas/"+review.id+"/moderacion",{method:"PATCH",body:JSON.stringify({estado:"rechazada",motivo:reason.value})});await loadReviews();status("Opinión rechazada con motivo interno.","success");}catch(e){status(e.message,"error");}}; card.appendChild(reject);
+    root.appendChild(card);
+  }
+}
+async function loadFleet() {
+  const rows=await api("/admin/flota");
+  const root=$("flota"); root.replaceChildren();
+  if (!rows.length) { root.textContent="Todavía no hay salidas programadas."; return; }
+  for (const trip of rows) {
+    const p=document.createElement("p");
+    p.textContent="Auto "+trip.auto+" · "+trip.fechaIda+" · "+trip.tramo+" · "+trip.estado+" · "+trip.pasajeros+" pasajeros";
+    root.appendChild(p);
+  }
+}
+$("form-login").addEventListener("submit",async(event)=>{event.preventDefault();$("login-msg").textContent="Ingresando…";try{const result=await api("/auth/login",{method:"POST",body:JSON.stringify({username:$("usuario").value,password:$("clave").value})});csrfToken=result.csrfToken;await loadPanel();$("clave").value="";}catch(e){$("login-msg").textContent=e.message;}});
+$("salir").addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST",body:"{}"});}catch(_){}csrfToken=null;window.location.reload();});
+loadPanel().catch((error)=>{if(!String(error.message).includes("Iniciá sesión"))status(error.message,"error");});
