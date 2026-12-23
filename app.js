@@ -9,7 +9,9 @@ radioButaca.addEventListener("change", function() {
 
 radioEclusivo.addEventListener("change", function() {
     mapaButacas.style.display = "none";
+    butacas.forEach(function(butaca) { butaca.classList.remove("seleccionado"); });
     actualizarDisponibilidad();
+    calcularPrecio();
 });
 
 const butacas = document.querySelectorAll(".asiento:not(.chofer)");
@@ -37,9 +39,11 @@ function actualizarCamposFecha() {
     if (radioIda.checked) {
         campoFechaIda.style.display = "block";
         campoFechaVuelta.style.display = "none";
+        fechaVuelta.value = "";
     } else if (radioVuelta.checked) {
         campoFechaIda.style.display = "none";
         campoFechaVuelta.style.display = "block";
+        fechaIda.value = "";
     } else if (radioIdaVuelta.checked) {
         campoFechaIda.style.display = "block";
         campoFechaVuelta.style.display = "block";
