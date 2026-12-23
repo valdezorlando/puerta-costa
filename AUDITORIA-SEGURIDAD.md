@@ -406,3 +406,7 @@ La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a a
 ### Regresión de cliente — tokens fuera de query verificada por CI
 - Se amplió `backend/test/frontend-security.test.js` para exigir que los clientes de pago, opinión y consentimiento lean el token desde `window.location.hash`, y que los detalles de pago/recorrido se soliciten mediante POST sin query token.
 - Esta prueba impide que una modificación futura reintroduzca accidentalmente tokens bearer en las URL de las peticiones fetch.
+### P1/P2 — respuesta temporal uniforme al enumerar usuarios
+- El login ahora ejecuta una derivación `scrypt` con un salt efímero también cuando el nombre de usuario no existe o está inactivo. La contraseña incorrecta de una cuenta existente ya ejecutaba el mismo tipo de cálculo; esto reduce la diferencia temporal obvia entre ambos casos.
+- La API sigue devolviendo el mismo 401 y el mismo mensaje genérico para cuenta inexistente y contraseña incorrecta.
+- La prueba HTTP compara ambos estados y mensajes. No se hace una afirmación de tiempo constante absoluta: la latencia de base de datos, el scheduler y la red siguen variando.
