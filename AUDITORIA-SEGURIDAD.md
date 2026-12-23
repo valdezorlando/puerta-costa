@@ -387,3 +387,12 @@ La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a a
 - `npm test`: 26 aprobadas, 0 fallidas, 0 omitidas; `npm run check`, instalación lockfile y migraciones repetidas correctas.
 - La prueba HTTP abre `/bootstrap.html` y exige `Cache-Control: private, no-store` y `Referrer-Policy: no-referrer`. Así se protege la página de inicialización del primer administrador contra caché del navegador/proxy y filtración por Referer.
 - El comentario y esta documentación dejan claro que CSP está en Report-Only, sólo visible en consola del navegador y sin collector remoto configurado.
+## Tokens de invitación fuera de las URL de red — 23/12/2026
+
+- Los nuevos enlaces de pago, reseña y consentimiento se generan con `#token=` (fragmento), no con `?token=`. El fragmento no se envía en la petición HTTP de la página ni se incluye en el encabezado Referer.
+- `pagar.js`, `opinar.js` y `recorrido.js` leen primero el fragmento, limpian la barra de direcciones mediante `history.replaceState` y envían la credencial al backend por el cuerpo de una petición POST.
+- Se incorporaron `POST /pagos/detalle` y `POST /recorridos/consentimiento/detalle`. Los endpoints GET con query se mantienen temporalmente sólo para enlaces antiguos ya compartidos; no deben usarse al generar nuevas invitaciones.
+- Los nuevos tests verifican que todos los enlaces recién emitidos tengan query vacía y que el cliente obtenga el token desde el fragmento; la suite comprueba también que los endpoints legacy sigan funcionando durante la transición.
+- La compatibilidad GET no debe retirarse antes de que caduque el último enlace viejo: las invitaciones de reseña pueden durar 30 días; pagos y consentimientos de recorridos duran 48 horas.
+- Verificación: abrir los enlaces nuevos en navegador, confirmar que la petición del documento no lleva `token` en query y que las llamadas POST a los endpoints de detalle contienen el token sólo en el body. Comprobar que los enlaces antiguos siguen funcionando hasta su expiración.
+- Esta mitigación reduce exposición en access logs y Referer; no sustituye HTTPS ni la protección de los tokens contra captura en el dispositivo del destinatario.
