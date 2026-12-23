@@ -99,3 +99,18 @@ El entorno de trabajo no pudo consultar el registro npm durante esta revisión. 
 ## Avance técnico posterior — migración 005
 
 Se agregó `backend/migrations/005_payments_and_reviews.sql` en la rama de trabajo y se aplicó sólo en Neon `migration-test`. Verificación posterior: migraciones 001–005 registradas, tablas `pagos`, `resena_invitaciones`, `resenas`, `resenas_eventos` presentes y cero reservas de prueba persistidas. Neon `main` no se tocó. Esto no cierra los hallazgos de seguridad: backend SQLite sigue siendo el punto de entrada y aún no existen endpoints autenticados para pagos ni reseñas.
+
+
+## Backend PostgreSQL candidato y paneles (avance 23/12/2026)
+
+Se agregaron archivos candidatos sin reemplazar todavía el punto de entrada actual:
+- `backend/db.js`: pool PostgreSQL y transacciones.
+- `backend/migrate.js`: ejecución ordenada y transaccional de migraciones con bloqueo asesor.
+- `backend/server-postgres.js`: API aislada con sesiones, hash scrypt, roles admin/chofer, CSRF, limitación básica de solicitudes, solicitudes de reserva pendientes, gestión de salidas/paradas, panel de chofer por asignación y reseñas con invitación de un solo uso/moderación.
+- `backend/domain.js` y `backend/test/domain.test.js`: validación de datos de reserva y pruebas.
+- `admin.html/admin.js`, `chofer.html/chofer.js`, `opinar.html/opinar.js`: interfaces nuevas.
+- El formulario público ya no afirma que una solicitud está confirmada ni muestra el botón de Mercado Pago; informa que debe verificarse.
+
+GitHub Actions instaló `pg`, generó el lockfile consistente y ejecutó comprobación de sintaxis y 8 pruebas unitarias: 8 aprobadas, 0 fallidas. Las ejecuciones posteriores a los cambios de backend también finalizaron correctamente.
+
+Límites aún abiertos: el servidor SQLite sigue siendo `backend/index.js` y no se cambió el comando de inicio. El candidato PostgreSQL no fue conectado a una URL de base desde CI ni desplegado. La asignación todavía es operativa/manual: falta motor de rutas reales para comparar desvíos y calcular minutos adicionales; no se debe fingir una estimación. La carga segura de comprobantes de transferencia y su aprobación aún no tienen endpoints ni almacenamiento de archivos. La interfaz admin todavía requiere completar creación de salidas/asignaciones y la gestión de precios. No hay bootstrap de administrador ejecutado ni cuentas reales creadas.
