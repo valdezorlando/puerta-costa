@@ -90,6 +90,10 @@ jobs:
       - name: Build Cloudflare Worker without deploying
         working-directory: backend
         run: npx --yes wrangler@latest deploy --dry-run --outdir /tmp/puerta-costa-worker-build --config ../wrangler.jsonc
-      - name: Inspect built Worker and static assets
+      - name: Verify backend was bundled into Worker
         run: |
+          test -s /tmp/puerta-costa-worker-build/worker.js
+          grep -q "Hyperdrive no proporcionó" /tmp/puerta-costa-worker-build/worker.js
+          grep -q "Puerta Costa staging" /tmp/puerta-costa-worker-build/worker.js
+          wc -c /tmp/puerta-costa-worker-build/worker.js
           find /tmp/puerta-costa-worker-build -maxdepth 3 -type f -printf '%P %s bytes\n' | sort
