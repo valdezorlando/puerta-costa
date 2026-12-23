@@ -15,23 +15,6 @@ on:
       - "*.html"
       - "*.css"
       - ".github/workflows/**"
-  push:
-    branches:
-      - cloudflare/zero-cost-staging
-    paths:
-      - "backend/**"
-      - "worker.mjs"
-      - "wrangler.jsonc"
-      - ".assetsignore"
-      - "*.mjs"
-      - "*.js"
-      - "*.html"
-      - "*.css"
-      - ".github/workflows/**"
-
-permissions:
-  contents: read
-
 jobs:
   test:
     runs-on: ubuntu-latest
