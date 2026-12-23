@@ -15,18 +15,24 @@ function createRateLimiter(options = {}) {
   const windowMs = options.windowMs === undefined ? DEFAULT_WINDOW_MS : options.windowMs;
   const maxEntries = options.maxEntries === undefined ? DEFAULT_MAX_ENTRIES : options.maxEntries;
   const now = options.now === undefined ? Date.now : options.now;
+  const isAuthRequest = options.isAuthRequest;
 
   positiveInteger(authLimit, "authLimit");
   positiveInteger(generalLimit, "generalLimit");
   positiveInteger(windowMs, "windowMs");
   positiveInteger(maxEntries, "maxEntries");
   if (typeof now !== "function") throw new TypeError("now debe ser una función");
+  if (isAuthRequest !== undefined && typeof isAuthRequest !== "function") {
+    throw new TypeError("isAuthRequest debe ser una función");
+  }
 
   const store = new Map();
 
   const middleware = (req, res, next) => {
     const requestPath = typeof req.path === "string" ? req.path : "/";
-    const isAuthPath = requestPath === "/auth" || requestPath.startsWith("/auth/");
+    const isAuthPath = isAuthRequest
+      ? Boolean(isAuthRequest(req))
+      : requestPath === "/auth" || requestPath.startsWith("/auth/");
     const clientIp = req.ip || (req.socket && req.socket.remoteAddress) || "unknown";
     const key = String(clientIp) + ":" + (isAuthPath ? "auth" : "general");
     const currentTime = now();
