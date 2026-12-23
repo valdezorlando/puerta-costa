@@ -13,7 +13,7 @@ const { createRateLimiter } = require("./rate-limit");
 const scrypt = promisify(crypto.scrypt);
 // Salt efímero para que un usuario inexistente recorra el mismo costo aproximado
 // de derivación que una contraseña incorrecta de una cuenta existente.
-const DUMMY_LOGIN_SALT = crypto.randomBytes(16).toString("hex");
+const DUMMY_LOGIN_SALT = "7f4a9c2e6d1b8053a7e4c9f20b6d138a"; // Salt fijo sólo para derivación ficticia de usuarios inexistentes.
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
