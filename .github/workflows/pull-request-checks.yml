@@ -191,7 +191,9 @@ jobs:
           echo "Public reviews response: $REVIEWS"
           printf '%s' "$REVIEWS" > /tmp/puerta-costa-reviews.json
           jq -e 'type == "array" and all(.[]; (.puntaje | type == "number") and .puntaje >= 1 and .puntaje <= 5 and (.comentario | type == "string"))' /tmp/puerta-costa-reviews.json >/dev/null
-          RESERVATION_STATUS=$(curl -sS -o /tmp/puerta-costa-reservation.json -w '%{http_code}' -H "Content-Type: application/json" -d '{"zona":"capital federal","destino":"Pinamar","tipoContratacion":"exclusivo","cantidadButacas":0,"butacasSeleccionadas":[],"fechaIda":"2027-01-15","fechaVuelta":null,"mascota":false,"extras":{},"nombrePasajero":"Pasajero CI","telefonoPasajero":""}' http://127.0.0.1:8787/reservas)
+          TEST_TRIP_DATE=$(date -u -d '+30 days' +%F)
+          RESERVATION_BODY=$(jq -n --arg date "$TEST_TRIP_DATE" '{zona:"capital federal",destino:"Pinamar",tipoContratacion:"exclusivo",cantidadButacas:0,butacasSeleccionadas:[],fechaIda:$date,fechaVuelta:null,mascota:false,extras:{},nombrePasajero:"Pasajero CI",telefonoPasajero:""}')
+          RESERVATION_STATUS=$(curl -sS -o /tmp/puerta-costa-reservation.json -w '%{http_code}' -H "Content-Type: application/json" -d "$RESERVATION_BODY" http://127.0.0.1:8787/reservas)
           echo "Public reservation status: $RESERVATION_STATUS"
           test "$RESERVATION_STATUS" = "201"
           jq -e '.estado == "solicitud" and (.id | tostring | length > 0)' /tmp/puerta-costa-reservation.json >/dev/null
