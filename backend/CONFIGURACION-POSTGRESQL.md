@@ -29,7 +29,7 @@ El comando `start:postgres` ejecuta `server-postgres.js`. El comando de inicio a
 | `TRUST_PROXY` | `true` sólo si el servicio está detrás de un proxy confiable, como Render. |
 | `PG_POOL_MAX` | Máximo de conexiones PostgreSQL; por defecto 10. |
 | `PGSSL` | Dejar sin definir para usar TLS; `disable` sólo en entorno local aislado. |
-| `PGSSL_REJECT_UNAUTHORIZED` | Por defecto false para compatibilidad con el certificado administrado; evaluar con el proveedor antes de endurecer. |
+| `PGSSL_REJECT_UNAUTHORIZED` | Por defecto false para compatibilidad con el certificado administrado; evaluar con el proveedor antes de endurecer. |\n| `ORS_API_KEY` | Clave privada de OpenRouteService. Sólo servidor; nunca incluirla en Git, HTML, JavaScript del navegador ni respuestas HTTP. Dejar vacía/desconfigurada mantiene el cálculo deshabilitado. |
 
 No configurar `MP_ACCESS_TOKEN`: Mercado Pago permanece deshabilitado. El primer cobro es transferencia manual, con aprobación humana.
 
@@ -56,10 +56,12 @@ Los archivos PDF, PNG y JPEG se guardan en la tabla privada `comprobantes` como 
 - Confirmación de dominio/orígenes HTTPS y aprobación de publicación.
 - Revisión final de credencial antigua de Mercado Pago antes de habilitar cualquier pago online.
 
-## Motor de rutas — pendiente de autorización
+## Motor de rutas — proveedor y umbral aprobados
 
-No se envían coordenadas de pasajeros a ningún proveedor de rutas todavía. La alternativa gratuita que mejor encaja para evaluar es OpenRouteService Standard de HeiGIT: su plan Standard publica límites de 2.000 solicitudes de Directions por día y 40 por minuto, y el equipo de ORS ha indicado que el uso comercial está permitido dentro del Standard Plan. Los resultados están sujetos a CC-BY-SA 4.0 y requieren atribución visible.
+El titular autorizó OpenRouteService Standard y un umbral de **15 minutos** para advertir un recorrido extendido. El adaptador aislado está en `backend/routing.js`; acepta únicamente listas de coordenadas `[longitud, latitud]`, solicita métricas de duración/distancia y no adjunta nombres, teléfonos, direcciones ni identificadores de reservas. No registra coordenadas ni cuerpos de solicitud.
 
-La integración futura debe usar el host vigente `api.heigit.org/openrouteservice/v2/directions`; el host anterior `api.openrouteservice.org` fue retirado en noviembre de 2026. La clave se guardará como `ORS_API_KEY` en el entorno del servidor, nunca en Git ni en el navegador. Sólo se enviarían coordenadas, nunca nombres ni teléfonos, y primero se debe actualizar la política de privacidad y obtener la aprobación del titular del proyecto.
+La clave se configura como `ORS_API_KEY` en el entorno del servidor, nunca en Git ni en el navegador. Sin esa clave, el adaptador falla de forma cerrada y no realiza llamadas. El módulo aún no está conectado al flujo de asignación: **todavía no se envían coordenadas a ORS**.
 
-La alerta de recorrido extendido necesita un umbral aprobado en minutos. No inventar ni mostrar estimaciones hasta integrar el proveedor y probar las rutas de origen, recogida y destino.
+La comparación usa dos recorridos: ruta actual y ruta propuesta con la nueva parada. Si el tiempo adicional redondeado hacia arriba alcanza 15 minutos, el resultado exige consentimiento expreso. La integración debe persistir el cálculo y la respuesta del pasajero en la reserva; si rechaza, debe ofrecer una salida directa disponible y esperar confirmación. No se confirma ni asigna automáticamente por el mero cálculo.
+
+Antes de habilitar llamadas reales: actualizar la política de privacidad para informar el tratamiento de coordenadas, incorporar atribución visible a OpenRouteService/HeiGIT y cumplir CC-BY-SA 4.0. El límite operativo y la disponibilidad del proveedor deben tratarse como externos: ante error, timeout o falta de clave, no inventar tiempos y derivar a revisión manual.
