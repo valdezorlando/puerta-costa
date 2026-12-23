@@ -321,12 +321,13 @@ app.patch("/admin/reservas/:id", requireAuth, requireRole("admin"), requireCsrf,
         const error = new Error("Todavía falta asignar una salida para cada tramo solicitado"); error.status = 409; throw error;
       }
       if (estado === "confirmada") {
+        const expectedDeposit = Math.round(Number(nextTotal) * 20) / 100;
         const payment = await client.query(
-          "SELECT 1 FROM pagos WHERE reserva_id=$1 AND estado='aprobado' LIMIT 1",
-          [id]
+          "SELECT 1 FROM pagos WHERE reserva_id=$1 AND estado='aprobado' AND importe=$2 LIMIT 1",
+          [id, expectedDeposit]
         );
         if (!payment.rowCount) {
-          const error = new Error("No se puede confirmar: todavía no hay un pago verificado y aprobado por administración"); error.status = 409; throw error;
+          const error = new Error("No se puede confirmar: falta aprobar un comprobante por el importe exacto de la seña del 20%"); error.status = 409; throw error;
         }
       }
       await client.query(
