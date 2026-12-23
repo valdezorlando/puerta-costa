@@ -8,6 +8,7 @@ const path = require("node:path");
 const root = path.resolve(__dirname, "../..");
 const config = JSON.parse(fs.readFileSync(path.join(root, "wrangler.jsonc"), "utf8"));
 const assetsIgnore = fs.readFileSync(path.join(root, ".assetsignore"), "utf8");
+const gitIgnore = fs.readFileSync(path.join(root, ".gitignore"), "utf8");
 const worker = fs.readFileSync(path.join(root, "worker.mjs"), "utf8");
 
 test("Cloudflare staging binds only the verified Hyperdrive and routes assets through the Worker", () => {
@@ -35,6 +36,12 @@ test("static bundle is allowlisted and excludes backend and private project file
   assert.match(assetsIgnore, /^\*$/m);
   assert.doesNotMatch(assetsIgnore, /^!backend/m);
   assert.doesNotMatch(assetsIgnore, /^!.*(?:\.env|\.sql|\.md|package\.json)/m);
+});
+
+test("local Wrangler secrets and generated state are excluded from Git", () => {
+  assert.match(gitIgnore, /^\\.dev\\.vars$/m);
+  assert.match(gitIgnore, /^\\.dev\\.vars\\.\*$/m);
+  assert.match(gitIgnore, /^\\.wrangler\\/$/m);
 });
 
 test("Worker binds request-scoped PostgreSQL and protected static assets", () => {
