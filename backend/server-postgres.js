@@ -152,6 +152,15 @@ function isAllowedPublicAsset(requestPath) {
   return /\.(?:avif|jpe?g|jfif|png|ico|webp|webmanifest)$/i.test(imagePath);
 }
 
+let staticAssetsBinding = null;
+
+function setStaticAssetsBinding(binding) {
+  if (!binding || typeof binding.fetch !== "function") {
+    throw new TypeError("El binding ASSETS de Cloudflare no es válido");
+  }
+  staticAssetsBinding = binding;
+}
+
 const publicFrontend = express.static(path.join(__dirname, ".."), {
   index: "index.html",
   dotfiles: "deny",
@@ -163,10 +172,36 @@ const publicFrontend = express.static(path.join(__dirname, ".."), {
   }
 });
 
+async function serveWorkerAsset(req, res, next) {
+  try {
+    const assetRequest = new Request(new URL(req.originalUrl, "https://assets.puertacosta.invalid"), {
+      method: req.method,
+      headers: {
+        accept: req.get("accept") || "*/*",
+        ...(req.get("if-none-match") ? { "if-none-match": req.get("if-none-match") } : {}),
+        ...(req.get("if-modified-since") ? { "if-modified-since": req.get("if-modified-since") } : {})
+      }
+    });
+    const response = await staticAssetsBinding.fetch(assetRequest);
+    res.status(response.status);
+    response.headers.forEach((value, name) => {
+      if (!["content-length", "connection", "transfer-encoding"].includes(name.toLowerCase()) &&
+          !res.hasHeader(name)) res.setHeader(name, value);
+    });
+    if (req.method === "HEAD" || response.status === 304 || response.status === 204) {
+      return res.end();
+    }
+    return res.end(Buffer.from(await response.arrayBuffer()));
+  } catch (error) {
+    return next(error);
+  }
+}
+
 app.use((req, res, next) => {
   if (!["GET", "HEAD"].includes(req.method) || !isAllowedPublicAsset(req.path)) {
     return next();
   }
+  if (staticAssetsBinding) return serveWorkerAsset(req, res, next);
   return publicFrontend(req, res, next);
 });
 
@@ -1566,4 +1601,4 @@ app.use((error, req, res, next) => {
 if (require.main === module) {
   app.listen(PORT, () => console.log("Puerta Costa PostgreSQL escuchando en puerto " + PORT));
 }
-module.exports = { app };
+module.exports = { app, setStaticAssetsBinding };
