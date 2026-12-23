@@ -490,3 +490,14 @@ Esta sección reemplaza los estados operativos y cifras de rama anteriores, que 
 - No se completó una copia lógica `pg_dump/pg_restore` ni un snapshot manual. La recuperación PITR por rama sí se comprobó.
 - Para continuar: regularizar la facturación de Render; crear el servicio de staging en `security/audit-hardening`; cargar los secretos directamente en Render (DATABASE_URL del rol restringido, Basic Auth y token bootstrap temporal; ORS sólo cuando se vaya a probar); ejecutar el smoke check, retirar el token bootstrap después de crear admin y realizar la matriz de pruebas desde navegador.
 - `main` de GitHub conserva `7de6f529c7db1b2b6fc353992a407c6379882be1`. La rama candidata está 364 commits por delante y 0 detrás; no integrar ese historial completo. No se hizo merge, deploy de producción ni cambio DNS. Mercado Pago continúa deshabilitado.
+
+
+### Revalidación de cabeceras y control de arranque — 23/12/2026
+
+- GitHub Actions run [236](https://github.com/valdezorlando/puerta-costa/actions/runs/51255842967), commit `800092349ad484148cb55d746ebd4a2a3d8e9bce`: `success`.
+- `npm audit --omit=dev --audit-level=high`: 0 vulnerabilidades; `npm run check`: correcto; `npm test`: 45 aprobadas y 0 fallidas; las 16 migraciones se aplicaron y luego se repitieron correctamente.
+- La prueba HTTP ahora exige cabeceras `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS en modo producción y ausencia de `X-Powered-By`. Confirma además que CSP sigue como Report-Only, sin presentarla como bloqueo efectivo.
+- Se añadieron siete pruebas unitarias del control `staging-smoke`: modo producción, Basic Auth, HTTPS y origen único exacto, TLS no degradable, Mercado Pago deshabilitado y umbral de desvío válido.
+- El control de arranque comprueba el rol `pc_staging_runtime`, falta de permiso `CREATE`, permisos de las tablas y secuencias, inventario exacto de migraciones y TLS desde la conexión de la aplicación. ORS se prueba sólo cuando existe una `ORS_API_KEY`; puede hacerse obligatorio con `STAGING_REQUIRE_ORS=true`.
+- Resultado de CI no equivale a prueba en Render: el workflow usa PostgreSQL efímero. Siguen sin verificar la conexión TLS desde Render a Neon, certificado/headers del proxy real, cookies en navegador, navegación real, credencial ORS y backup lógico.
+- GitHub `main` continúa en `7de6f529c7db1b2b6fc353992a407c6379882be1`; la rama candidata está 371 commits adelante y 0 detrás. No se fusionó ni modificó `main`.
