@@ -131,3 +131,14 @@ En la rama aislada `puerta-costa-staging` se verificó que:
 - Se retiraron UPDATE/DELETE sobre `pagos_eventos` y `resenas_eventos`; conserva SELECT/INSERT para mantener los registros de auditoría append-only.
 
 La verificación de TLS real desde Cloudflare hacia Neon sigue pendiente del primer Worker con Hyperdrive. Una consulta directa ejecutada por el conector de administración no sustituye esa prueba de extremo a extremo.
+
+
+### Integración Git de Cloudflare (23-12-2026)
+
+- Worker existente: `puerta-costa` (nombre inmutable del recurso Cloudflare).
+- Repositorio conectado: `valdezorlando/puerta-costa`.
+- Rama de producción de la integración: `cloudflare/zero-cost-staging`.
+- Directorio raíz: `/`.
+- Build command: `npm --prefix backend ci --no-audit --no-fund` para instalar el lockfile y las dependencias reales del backend antes de empaquetar.
+- Deploy command: `npx wrangler deploy` (Wrangler se ejecuta una sola vez).
+- `workers_dev` y preview URLs permanecen desactivados en `wrangler.jsonc`; las URLs públicas del panel siguen apagadas hasta completar los secretos y el smoke test remoto.
