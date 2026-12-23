@@ -47,3 +47,11 @@ $("ubicacion").addEventListener("click",()=>{
  },()=>{$("estado").textContent="No se pudo obtener la ubicación. Revisá los permisos del navegador.";},{enableHighAccuracy:true,timeout:10000,maximumAge:30000});
 });
 load().catch(error=>{if(!String(error.message).includes("Iniciá sesión"))$("estado").textContent=error.message;});
+
+$("form-password").addEventListener("submit",async(event)=>{
+ event.preventDefault();
+ try{
+  const result=await api("/auth/change-password",{method:"POST",body:JSON.stringify({currentPassword:$("clave-actual").value,newPassword:$("clave-nueva").value})});
+  $("form-password").reset();$("estado").textContent=result.mensaje;
+ }catch(error){$("estado").textContent=error.message;}
+});
