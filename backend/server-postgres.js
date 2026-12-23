@@ -45,7 +45,7 @@ app.use((req, res, next) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Referrer-Policy", "no-referrer");
   }
-  if (["/pagar.html", "/opinar.html", "/recorrido.html"].includes(req.path)) {
+  if (["/bootstrap.html", "/pagar.html", "/opinar.html", "/recorrido.html"].includes(req.path)) {
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("Referrer-Policy", "no-referrer");
   }
