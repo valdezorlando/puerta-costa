@@ -105,11 +105,16 @@ El workflow ejecuta pruebas unitarias de aislamiento de conexiones y un `wrangle
 
 La compilación automatizada ya se ejecuta en GitHub, pero el despliegue remoto requiere autenticar Wrangler con la cuenta Cloudflare del propietario. No se guarda ningún token en el repositorio ni en el chat.
 
-1. Antes del primer acceso, crear en Cloudflare los secretos `STAGING_BASIC_PASSWORD` (mínimo 24 caracteres) y `ADMIN_BOOTSTRAP_TOKEN` (aleatorio y fuerte).
-2. En la PC autorizada, desde la carpeta `backend`, ejecutar `npx --yes wrangler@4.177.0 login` y completar la autorización en Cloudflare.
-3. Ejecutar `npx --yes wrangler@4.177.0 deploy --config ../wrangler.jsonc`. El archivo apunta únicamente a `puerta-costa-staging`.
-4. Copiar la URL HTTPS `workers.dev` que entregue Wrangler y configurarla como `PUBLIC_BASE_URL` (sin barra final). Añadir `ALLOWED_ORIGINS` sólo si habrá otros orígenes.
-5. Ejecutar el smoke test remoto antes de habilitar el acceso de pasajeros.
+El Worker debe existir antes de poder administrar sus secretos desde el panel. Por eso, el primer envío crea el recurso pero queda **cerrado por defecto**: sin `STAGING_BASIC_PASSWORD`, la aplicación no arranca ni entrega páginas o datos.
+
+1. En la PC autorizada, desde la carpeta `backend`, ejecutar `npx --yes wrangler@4.177.0 login` y completar la autorización en Cloudflare.
+2. Ejecutar `npx --yes wrangler@4.177.0 deploy --config ../wrangler.jsonc`. El archivo apunta únicamente a `puerta-costa-staging`. Copiar la URL HTTPS `workers.dev` que entregue Wrangler. No compartirla ni habilitar pasajeros todavía.
+3. En Cloudflare > Workers y Pages > `puerta-costa-staging` > Settings > Variables and Secrets, agregar como tipo **Secret**:
+   - `STAGING_BASIC_PASSWORD`: contraseña aleatoria de al menos 24 caracteres.
+   - `ADMIN_BOOTSTRAP_TOKEN`: token aleatorio fuerte y distinto.
+4. Agregar `PUBLIC_BASE_URL` como variable con la URL HTTPS exacta de `workers.dev`, sin barra final. Dejar `ALLOWED_ORIGINS` vacío para same-origin; el Worker autoriza ese origen automáticamente. Guardar y desplegar los cambios desde el panel.
+5. Mantener `ORS_API_KEY` sin configurar si aún no se tiene una clave; el cálculo de rutas permanecerá cerrado hasta configurarla como Secret. Mercado Pago continúa deshabilitado.
+6. Ejecutar el smoke test remoto y revisar CPU de login/bootstrap bajo el límite Free antes de considerar staging aprobado.
 
 No fusionar el PR ni modificar DNS, dominio, pagos o producción durante este proceso.
 
