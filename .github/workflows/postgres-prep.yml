@@ -5,7 +5,7 @@ on:
     branches:
       - security/audit-hardening
     paths:
-      - backend/package.json
+      - backend/**
   workflow_dispatch:
 
 permissions:
