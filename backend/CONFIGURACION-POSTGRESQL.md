@@ -28,10 +28,11 @@ El comando `npm start` ejecuta el backend PostgreSQL (`server-postgres.js`). `np
 | `ADMIN_BOOTSTRAP_TOKEN` | Secreto temporal, aleatorio y de un solo uso para crear el primer administrador. Retirarlo del entorno después de crear la cuenta. |
 | `TRUST_PROXY` | `true` sólo si el servicio está detrás de un proxy confiable, como Render. |
 | `PG_POOL_MAX` | Máximo de conexiones PostgreSQL; por defecto 10. |
-| `PGSSL` | Dejar sin definir para usar TLS; `disable` sólo en entorno local aislado. |
-| `PGSSL_REJECT_UNAUTHORIZED` | Por defecto false para compatibilidad con el certificado administrado; evaluar con el proveedor antes de endurecer. |
+| `PGSSL` | No configurar. Sólo `NODE_ENV=test` junto con `PGSSL=disable` permite desactivar TLS en el PostgreSQL efímero de CI. En staging y producción se exige validación del certificado. |
+| `PGSSL_CA` | CA en formato PEM opcional si el proveedor usa una autoridad privada. Mantiene `rejectUnauthorized: true`; no usar para desactivar la validación. |
 | `ORS_API_KEY` | Clave privada de OpenRouteService. Sólo servidor; nunca incluirla en Git, HTML, JavaScript del navegador ni respuestas HTTP. Dejar vacía/desconfigurada mantiene el cálculo deshabilitado. |
 
+Los parámetros TLS `ssl`, `sslmode`, `sslcert`, `sslkey`, `sslrootcert`, `sslnegotiation` y `uselibpqcompat` se eliminan de `DATABASE_URL` antes de crear el pool, para que no puedan reemplazar la política TLS del backend. Si se requiere una CA privada, usar `PGSSL_CA`.
 No configurar `MP_ACCESS_TOKEN`: Mercado Pago permanece deshabilitado. El primer cobro es transferencia manual, con aprobación humana.
 
 ## Inicialización
