@@ -18,6 +18,7 @@ BEGIN
     FROM reservas r
     WHERE r.fecha_ida = NEW.fecha_ida
       AND r.auto = NEW.auto
+      AND r.id <> NEW.id
       AND (
         r.destino IS DISTINCT FROM NEW.destino
         OR r.tipo_contratacion = 'exclusivo'
