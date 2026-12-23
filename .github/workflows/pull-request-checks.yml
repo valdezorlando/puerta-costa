@@ -134,12 +134,17 @@ jobs:
             cat /tmp/puerta-costa-worker-dev.log
             exit 1
           fi
+          echo "Worker health response:"
+          cat /tmp/puerta-costa-health.json
           grep -q '"ok":true' /tmp/puerta-costa-health.json
           grep -q '"storage":"postgresql"' /tmp/puerta-costa-health.json
+          echo "Worker health and database query: OK"
           BASIC_USER="pc-staging"
           NO_AUTH_STATUS=$(curl -sS -o /tmp/puerta-costa-noauth.txt -w '%{http_code}' http://127.0.0.1:8787/admin.html)
+          echo "Unauthenticated admin status: $NO_AUTH_STATUS"
           test "$NO_AUTH_STATUS" = "401"
           ADMIN_STATUS=$(curl -sS -o /tmp/puerta-costa-admin.html -w '%{http_code}' -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/admin.html)
+          echo "Authenticated admin status: $ADMIN_STATUS"
           test "$ADMIN_STATUS" = "200"
           grep -qi "Puerta Costa" /tmp/puerta-costa-admin.html
           curl -fsSI -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/opinar.html | tr -d '\r' | grep -qi 'cache-control: private, no-store'
