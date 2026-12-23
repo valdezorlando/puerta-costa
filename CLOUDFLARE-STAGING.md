@@ -1,18 +1,18 @@
 # Puerta Costa — staging Cloudflare + Neon
 
-Estado verificado: **desplegado, aislado y cerrado al acceso externo**. Este documento refleja la rama `cloudflare/zero-cost-staging` y no autoriza publicar producción.
+Estado verificado: **staging desplegado, aislado y cerrado al acceso externo**. Las credenciales Basic Auth y bootstrap fueron recreadas como Secrets según confirmación del propietario; la presencia y uso efectivo deben validarse con un despliegue y smoke test remoto. Este documento refleja la rama `cloudflare/zero-cost-staging` y no autoriza publicar producción.
 
 ## Estado actual verificado (23-12-2026)
 
 - Repositorio: `valdezorlando/puerta-costa`.
 - Rama de staging: `cloudflare/zero-cost-staging`.
 - PR: [#1](https://github.com/valdezorlando/puerta-costa/pull/1), abierto, en borrador y sin fusionar.
-- Último commit: `30246f9d4b487c098903d6e993d273b4366769f3`.
+- Último commit de código previamente desplegado: `30246f9d4b487c098903d6e993d273b4366769f3`. La rama contiene cambios posteriores; el deployment no se considera actualizado hasta verificarlo.
 - Cloudflare Worker: `puerta-costa`; último deployment observado: versión `b19761ff`, estado exitoso, 49 segundos, 0% de tráfico.
 - GitHub Actions para el último commit: ejecución `51442162858`, conclusión `success`.
 - Hyperdrive: binding `HYPERDRIVE` conectado a `puerta-costa-staging`; Static Assets binding `ASSETS` presente.
 - Cloudflare variables observadas: `PUBLIC_BASE_URL`, `STAGING_BASIC_USER`, `APP_STAGE`, `DETOUR_CONSENT_THRESHOLD_MINUTES`, `NODE_ENV`, `PC_WORKERS_RUNTIME` y `TRUST_PROXY`.
-- **Bloqueo de seguridad:** `STAGING_BASIC_PASSWORD` y `ADMIN_BOOTSTRAP_TOKEN` existen como Variables de texto, no como Secrets cifrados. Deben eliminarse y recrearse como Secrets con valores nuevos. Nunca copiar sus valores a Git, logs o documentación.
+- **Credenciales:** el propietario confirmó que `STAGING_BASIC_PASSWORD` y `ADMIN_BOOTSTRAP_TOKEN` fueron recreados como Secrets cifrados. No se leen ni se copian sus valores. Su validación funcional remota sigue pendiente.
 - `workers.dev` y Preview URLs: mantener desactivados hasta confirmar Secrets y Basic Auth. No hay dominio personalizado ni rutas de producción.
 - No se habilitó acceso externo ni se asignó tráfico.
 
