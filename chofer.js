@@ -29,7 +29,7 @@ async function load(){
   }
   if(trip.viaje_id){
    for(const [value,label] of [["en_curso","Iniciar salida"],["finalizado","Finalizar salida"]]){
-    const button=document.createElement("button");button.textContent=label;button.disabled=trip.estado===value||(value==="en_curso"&&trip.estado==="finalizado");
+    const button=document.createElement("button");button.textContent=label;button.disabled=value==="en_curso"?trip.estado!=="no_iniciado":trip.estado!=="en_curso";
     button.onclick=async()=>{try{await api("/chofer/viajes/"+trip.viaje_id+"/estado",{method:"POST",body:JSON.stringify({estado:value})});await load();}catch(e){$("estado").textContent=e.message;}};card.appendChild(button);
    }
   }
