@@ -38,3 +38,18 @@
 - No cambiar variables de Render ni desplegar.
 - No borrar archivos SQLite ni respaldos.
 - No habilitar Mercado Pago; queda para la etapa final.
+
+
+## Migración 005 — pagos y reseñas (22/12/2026)
+
+Archivo: `backend/migrations/005_payments_and_reviews.sql`.
+
+Aplicada y verificada únicamente en Neon `migration-test` (branch `br-autumn-star-b6i7pw6t`):
+- estados de reserva `solicitud`, `pendiente_confirmacion`, `confirmada`, `cancelada`, `finalizada`;
+- tabla `pagos` con método inicial transferencia, importe ARS, alias de destino, comprobante y revisión administrativa;
+- `resena_invitaciones` con hash único de token y expiración;
+- `resenas` con puntaje, moderación, respuesta y estado;
+- `resenas_eventos` para auditoría;
+- trigger que impide crear/actualizar reseñas si el viaje asociado no está finalizado.
+
+Verificación: las cinco migraciones aparecen en `schema_migrations`, existen las cuatro tablas nuevas y `reservas` continúa con 0 filas. Neon `main` no fue modificada. La API y paneles para estos estados todavía no están implementados.
