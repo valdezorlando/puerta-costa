@@ -46,7 +46,8 @@ async function loadReservations() {
     const tr=document.createElement("tr");
     cell(tr,"#"+item.id);
     cell(tr,(item.nombrePasajero || "Pasajero")+" · "+(item.telefonoPasajero || ""));
-    cell(tr,[item.zona,item.destino,item.fechaIda,item.fechaVuelta,item.tipoContratacion].filter(Boolean).join(" → "));
+    const extrasLabel=Object.entries(item.extras||{}).filter(([,enabled])=>enabled).map(([key])=>({reposera:"reposera",carpa:"carpa",heladerita:"heladerita",maletaAdicional:"maleta adicional"}[key])).join(", ");
+    cell(tr,[item.zona,item.destino,item.fechaIda,item.fechaVuelta,item.tipoContratacion,extrasLabel?("Extras: "+extrasLabel):null].filter(Boolean).join(" → "));
     cell(tr,item.estado);
     cell(tr,item.total ? "$"+item.total : "A cotizar");
     const actionCell=document.createElement("td");
