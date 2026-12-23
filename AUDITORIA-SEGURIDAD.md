@@ -429,3 +429,20 @@ La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a a
 - Casos nuevos cubiertos: invitaciones con token en fragmento y detalle por POST; clientes no vuelven a usar query para credenciales; Origin ausente o externo rechazado con 403; errores genéricos de login para usuario inexistente/contraseña incorrecta con scrypt ficticio en el caso inexistente; cookie de sesión malformada responde 401 en lugar de 500.
 - GitHub Actions posteriores a la migración final de tokens, `ALLOWED_ORIGINS` y protección de login/cookies completaron con éxito. Los fallos intermedios correspondieron a commits de transición ejecutados antes de que el servidor, clientes, tests y variable de origen estuvieran actualizados en conjunto; la ejecución 201 valida el conjunto completo de esos cambios.
 - La documentación de configuración ahora exige `ALLOWED_ORIGINS` exacto para mutaciones administrativas y conserva GET por query sólo durante la expiración máxima de enlaces ya enviados (30 días para reseñas).
+
+## Estado actualizado de la rama y límites operativos — 23/12/2026
+
+Esta sección reemplaza cualquier cifra anterior de distancia entre ramas; las entradas anteriores quedan como histórico de la fecha en que se escribieron.
+
+- Punta actual de `security/audit-hardening`: `aba101e0dce21e1dd49b6576e793c979c9de88aa`.
+- Punta actual de `main`: `7de6f529c7db1b2b6fc353992a407c6379882be1`.
+- Comparación confirmada por GitHub: la candidata está **330 commits por delante y 0 por detrás**. No hacer merge masivo ni cambiar la rama predeterminada.
+- Desde el commit de código probado por CI (`51ace2a4290623027f6fabb12b6ffe8a747433ea)) hay tres commits posteriores, todos limitados a `AUDITORIA-SEGURIDAD.md`; no cambiaron código de ejecución, migraciones, pruebas ni workflow.
+- GitHub Actions run [201](https://github.com/valdezorlando/puerta-costa/actions/runs/51250070385) terminó `success`. El job `lock-and-test` completó instalación desde lockfile, auditoría de dependencias, migraciones y verificación de idempotencia, `npm run check` y `npm test`. Resultado registrado: 27 pruebas aprobadas, 0 fallidas y 0 omitidas; auditoría de producción sin vulnerabilidades de severidad alta.
+- La consulta actual de rulesets devuelve una lista vacía. La lectura de protección específica de `main` devolvió 403 `Resource not accessible by integration`; por tanto, esta sesión no puede volver a certificar desde API el estado de Branch protection. Revisarlo desde GitHub Settings antes de aceptar un PR.
+- Render: el workspace conectado no devuelve servicios, incluidos previews. No se creó staging ni se desplegó el candidato.
+- El limitador implementado sigue siendo local a cada proceso: 12 solicitudes/minuto para rutas `/auth` y 90/minuto para las demás, por IP y ruta. No es un límite distribuido; se reinicia con el proceso y varias instancias pueden repartir las solicitudes. Antes de escalar, añadir protección compartida de CDN/WAF o almacenamiento distribuido.
+- Cuando se despliegue en Render, revisar `TRUST_PROXY=true` para que Express use la IP del cliente detrás del proxy confiable configurado por Render. La aplicación confía en un salto de proxy; no activar esta opción en un entorno expuesto directamente sin revisar su topología.
+- Permanecen sin validación real: conexión TLS a Neon, secreto de staging, proveedor ORS con clave real, DNS/certificado/headers del dominio, flujo navegador completo, restauración de backups y permisos del administrador inicial.
+- Mercado Pago continúa deshabilitado. No cargar `MP_ACCESS_TOKEN`, no aceptar pagos reales, no modificar DNS, no publicar ni fusionar hasta cerrar la validación de staging y la revisión del conjunto de cambios.
+
