@@ -749,7 +749,7 @@ app.post("/recorridos/consentimiento", async (req, res, next) => {
       mensaje: result.estado === "aceptado"
         ? "Aceptaste expresamente el recorrido extendido. Administración todavía debe asignar y confirmar el viaje."
         : result.estado === "alternativa_confirmada" && result.alternativaTipo === "descenso"
-          ? "Aceptaste bajar en la parada alternativa y organizar por tu cuenta el tramo restante. Administración todavía debe asignar y confirmar el viaje."
+          ? "Aceptaste bajar en la parada alternativa bajo tu responsabilidad y organizar por tu cuenta el tramo restante. Administración todavía debe asignar y confirmar el viaje."
           : result.estado === "alternativa_confirmada"
             ? "Confirmaste la salida directa alternativa. Administración todavía debe asignarla y confirmar el viaje."
             : "La propuesta fue rechazada. No se asignará ese recorrido; administración deberá ofrecer otra alternativa."
