@@ -112,3 +112,15 @@ La compilación automatizada ya se ejecuta en GitHub, pero el despliegue remoto 
 5. Ejecutar el smoke test remoto antes de habilitar el acceso de pasajeros.
 
 No fusionar el PR ni modificar DNS, dominio, pagos o producción durante este proceso.
+
+
+### Refuerzo aplicado en Neon staging (23-12-2026)
+
+En la rama aislada `puerta-costa-staging` se verificó que:
+- Las 16 migraciones del proyecto están aplicadas.
+- Las tablas funcionales están vacías; no se copiaron reservas, usuarios, viajes, reseñas, pagos ni comprobantes de prueba.
+- El rol `pc_staging_runtime` puede iniciar sesión, no es superusuario, no puede crear bases ni roles y no puede crear objetos en `public`.
+- Se retiraron a ese rol los permisos INSERT/UPDATE/DELETE de `schema_migrations`; conserva lectura para la verificación del arranque.
+- Se retiraron UPDATE/DELETE sobre `pagos_eventos` y `resenas_eventos`; conserva SELECT/INSERT para mantener los registros de auditoría append-only.
+
+La verificación de TLS real desde Cloudflare hacia Neon sigue pendiente del primer Worker con Hyperdrive. Una consulta directa ejecutada por el conector de administración no sustituye esa prueba de extremo a extremo.
