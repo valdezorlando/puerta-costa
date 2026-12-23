@@ -334,3 +334,18 @@ La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a a
 - Se incorporó backend/test/frontend-security.test.js. La prueba analiza todos los scripts frontend y falla si reaparecen innerHTML, outerHTML, insertAdjacentHTML o document.write; también falla si una página vuelve a incorporar atributos de eventos inline.
 - package.json incluye la sintaxis de esta prueba en npm run check; npm test la ejecuta automáticamente por el descubrimiento de node --test.
 - Verificación: GitHub Actions debe mostrar las nuevas dos pruebas aprobadas junto con la suite HTTP y de dominio.
+## Verificación automatizada consolidada — 23/12/2026
+
+- GitHub Actions run 174, commit probado `767ade58b1c65b42b9399f05bb855d0672f8ba22`: `success`.
+- `npm audit --omit=dev --audit-level=high`: 0 vulnerabilidades encontradas en dependencias de producción.
+- Migraciones PostgreSQL: aplicadas y verificadas nuevamente como idempotentes en PostgreSQL efímero.
+- `npm run check`: correcto.
+- `npm test`: 19 pruebas aprobadas, 0 fallidas, 0 canceladas, 0 omitidas.
+- La suite cubre la API HTTP integrada, autenticación/CSRF/roles, reservas y asignaciones concurrentes, pagos ficticios, comprobantes, reseñas, rutas y consentimiento, exposición de ficheros estáticos, cabeceras CSP/no-store y ausencia de sinks HTML/eventos inline inseguros.
+- La suite corre sobre PostgreSQL efímero de GitHub Actions; no valida secretos, certificados ni respuestas HTTP de un staging/producción real.
+
+### Estado operativo después de la verificación
+- GitHub `main` permanece sin cambios y no se realizó merge.
+- Render sigue sin mostrar servicios asociados al workspace consultado; no hay staging operativo verificable desde esta conexión.
+- No se verificaron DNS, certificado TLS del dominio público, cabeceras reales, credenciales de Neon, proveedor ORS real ni permisos del administrador inicial.
+- Los pagos de Mercado Pago continúan deshabilitados. No se habilitó producción ni se modificó el DNS.
