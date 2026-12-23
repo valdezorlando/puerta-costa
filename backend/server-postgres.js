@@ -780,7 +780,7 @@ app.post("/admin/reservas/:id/alternativa-directa", requireAuth, requireRole("ad
         const error = new Error("La reserva no está esperando una alternativa directa"); error.status = 409; throw error;
       }
       const trip = await client.query(
-        `SELECT v.id, v.auto, v.fecha_ida, v.tramo, p.localidad
+        `SELECT v.id, v.auto, v.fecha_ida, v.tramo, p.id AS "paradaId", p.localidad
          FROM viajes v JOIN viaje_paradas p ON p.viaje_id=v.id
          WHERE v.id=$1 AND p.id=$2 AND v.tramo='ida' AND v.estado='no_iniciado'
            AND lower(p.localidad)=lower($3) AND v.fecha_ida>$4`,
@@ -815,9 +815,10 @@ app.post("/admin/reservas/:id/alternativa-directa", requireAuth, requireRole("ad
         `UPDATE reservas SET desvio_estado='alternativa_ofrecida',
           viaje_alternativo_id=$1, fecha_alternativa_ofrecida=$2,
           fecha_alternativa_confirmada=FALSE, desvio_token_hash=$3,
-          desvio_token_expira_en=NOW()+INTERVAL '48 hours'
-         WHERE id=$4`,
-        [trip.rows[0].id, trip.rows[0].fecha_ida, sha256(token), req.params.id]
+          desvio_token_expira_en=NOW()+INTERVAL '48 hours',
+          alternativa_tipo='directa', parada_alternativa_id=$4
+         WHERE id=$5`,
+        [trip.rows[0].id, trip.rows[0].fecha_ida, sha256(token), trip.rows[0].paradaId, req.params.id]
       );
       return trip.rows[0];
     });
@@ -825,6 +826,89 @@ app.post("/admin/reservas/:id/alternativa-directa", requireAuth, requireRole("ad
       salida: offered,
       consentimientoUrl: baseUrl.replace(/\/$/, "") + "/recorrido.html?token=" + encodeURIComponent(token),
       mensaje: "Alternativa directa ofrecida. No se asignará hasta que el pasajero confirme."
+    });
+  } catch (error) { next(error); }
+});
+
+
+// Ofrece una parada anterior al destino solicitado. El pasajero debe aceptar expresamente
+// y el tramo restante queda fuera del servicio de Puerta Costa.
+app.post("/admin/reservas/:id/alternativa-descenso", requireAuth, requireRole("admin"), requireCsrf, async (req, res, next) => {
+  try {
+    const { viajeId, paradaId } = req.body || {};
+    if (!Number.isSafeInteger(Number(viajeId)) || Number(viajeId) <= 0 ||
+        !Number.isSafeInteger(Number(paradaId)) || Number(paradaId) <= 0) {
+      return res.status(400).json({ error: "Indicá la salida y la parada alternativa" });
+    }
+    const baseUrl = process.env.PUBLIC_BASE_URL;
+    if (!baseUrl || !/^https:\/\//i.test(baseUrl)) {
+      return res.status(503).json({ error: "Falta configurar la URL HTTPS para solicitar el consentimiento" });
+    }
+    const token = crypto.randomBytes(32).toString("base64url");
+    const offered = await withTransaction(async (client) => {
+      const reservation = await client.query(
+        "SELECT id, fecha_ida, fecha_vuelta, destino, tipo_contratacion, butacas_seleccionadas, estado_reserva, desvio_estado, viaje_id FROM reservas WHERE id=$1 FOR UPDATE",
+        [req.params.id]
+      );
+      const r = reservation.rows[0];
+      if (!reservation.rowCount || ["cancelada", "finalizada"].includes(r.estado_reserva) ||
+          r.viaje_id || r.fecha_vuelta ||
+          !["revision_manual", "rechazado", "alternativa_ofrecida"].includes(r.desvio_estado)) {
+        const error = new Error("El descenso alternativo sólo puede ofrecerse para una solicitud abierta de ida sin retorno contratado ni tramo asignado"); error.status = 409; throw error;
+      }
+      const trip = await client.query(
+        `SELECT v.id, v.auto, v.fecha_ida, v.tramo, p.id AS "paradaId", p.localidad
+         FROM viajes v JOIN viaje_paradas p ON p.viaje_id=v.id
+         WHERE v.id=$1 AND p.id=$2 AND v.tramo='ida' AND v.estado='no_iniciado'
+           AND v.fecha_ida=$3 AND lower(p.localidad)<>lower($4)
+           AND NOT EXISTS (
+             SELECT 1 FROM viaje_paradas exacta
+             WHERE exacta.viaje_id=v.id AND lower(exacta.localidad)=lower($4)
+           )`,
+        [viajeId, paradaId, r.fecha_ida, r.destino]
+      );
+      if (!trip.rowCount) {
+        const error = new Error("La salida debe ser del mismo día, no debe llegar al destino solicitado y la parada elegida debe pertenecer a esa salida"); error.status = 409; throw error;
+      }
+      await client.query(
+        "SELECT pg_advisory_xact_lock(hashtextextended($1 || ':' || $2::text || ':ida', 0))",
+        [trip.rows[0].fecha_ida, trip.rows[0].auto]
+      );
+      const conflict = await client.query(
+        `SELECT 1 FROM reservas other
+         JOIN reservas current ON current.id=$1
+         WHERE other.id<>current.id AND other.auto=$2 AND other.fecha_ida=$3
+           AND other.estado_reserva<>'cancelada'
+           AND (
+             other.tipo_contratacion='exclusivo' OR current.tipo_contratacion='exclusivo'
+             OR (other.tipo_contratacion='butaca' AND current.tipo_contratacion='butaca'
+               AND EXISTS (
+                 SELECT 1 FROM jsonb_array_elements_text(other.butacas_seleccionadas) a(id)
+                 JOIN jsonb_array_elements_text(current.butacas_seleccionadas) b(id) ON a.id=b.id
+               ))
+           ) LIMIT 1`,
+        [req.params.id, trip.rows[0].auto, trip.rows[0].fecha_ida]
+      );
+      if (conflict.rowCount) {
+        const error = new Error("Esa salida no tiene disponibilidad para las butacas solicitadas"); error.status = 409; throw error;
+      }
+      await client.query(
+        `UPDATE reservas SET desvio_estado='alternativa_ofrecida',
+          viaje_alternativo_id=$1, fecha_alternativa_ofrecida=$2,
+          fecha_alternativa_confirmada=FALSE, desvio_token_hash=$3,
+          desvio_token_expira_en=NOW()+INTERVAL '48 hours',
+          alternativa_tipo='descenso', parada_alternativa_id=$4
+         WHERE id=$5`,
+        [trip.rows[0].id, trip.rows[0].fecha_ida, sha256(token), trip.rows[0].paradaId, req.params.id]
+      );
+      return trip.rows[0];
+    });
+    res.status(201).json({
+      salida: offered,
+      destinoSolicitado: null,
+      destinoAlternativo: offered.localidad,
+      consentimientoUrl: baseUrl.replace(/\/$/, "") + "/recorrido.html?token=" + encodeURIComponent(token),
+      mensaje: "Se ofreció una parada alternativa. No se asignará hasta que el pasajero acepte expresamente y comprenda que el tramo restante no está incluido ni garantizado."
     });
   } catch (error) { next(error); }
 });
