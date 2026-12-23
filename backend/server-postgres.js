@@ -876,6 +876,7 @@ app.get("/resenas", async (req, res, next) => {
     );
     res.json(result.rows.map((review) => ({
       ...review,
+      nombrePublico: review.nombrePublico ? cleanPublicReviewText(review.nombrePublico).slice(0, 80) : null,
       comentario: cleanPublicReviewText(review.comentario),
       respuesta: cleanPublicReviewText(review.respuesta)
     })));
