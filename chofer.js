@@ -15,7 +15,7 @@ async function load(){
  if(me.user.rol!=="chofer")throw new Error("Esta cuenta no tiene permisos de chofer");
  csrfToken=(await api("/auth/csrf")).csrfToken;
  $("login").hidden=true;$("panel").hidden=false;$("salir").hidden=false;
- const trips=await api("/chofer/me");const root=$("salidas");root.replaceChildren();
+ const trips=await api("/chofer/me");window.assignedVehicle=trips.length?trips[0].auto:null;const root=$("salidas");root.replaceChildren();
  if(!trips.length){root.textContent="Todavía no tenés salidas asignadas.";return;}
  for(const trip of trips){
   const card=document.createElement("article");
@@ -42,7 +42,7 @@ $("ubicacion").addEventListener("click",()=>{
  if(!navigator.geolocation){$("estado").textContent="Este dispositivo no permite compartir ubicación.";return;}
  $("estado").textContent="Obteniendo ubicación…";
  navigator.geolocation.getCurrentPosition(async(position)=>{
-  try{await api("/chofer/ubicacion",{method:"POST",body:JSON.stringify({lat:position.coords.latitude,lng:position.coords.longitude})});$("estado").textContent="Ubicación actualizada."; }
+  try{await api("/chofer/ubicacion",{method:"POST",body:JSON.stringify({auto:window.assignedVehicle,lat:position.coords.latitude,lng:position.coords.longitude})});$("estado").textContent="Ubicación actualizada."; }
   catch(error){$("estado").textContent=error.message;}
  },()=>{$("estado").textContent="No se pudo obtener la ubicación. Revisá los permisos del navegador.";},{enableHighAccuracy:true,timeout:10000,maximumAge:30000});
 });
