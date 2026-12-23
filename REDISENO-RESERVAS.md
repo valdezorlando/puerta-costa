@@ -74,3 +74,47 @@ Esta es la única tarifa confirmada como referencia comercial por ahora. No se d
 - Una carga de comprobante deja la reserva pendiente, nunca pagada automáticamente.
 - Los paneles de administración y chofer no revelan información a usuarios no autorizados.
 - Se prueba el recorrido completo con datos ficticios antes de publicar.
+
+
+## Asignación dinámica por recorrido y destinos individuales
+
+### Principio operativo
+Los vehículos no pertenecen permanentemente a una localidad ni a un corredor. Cualquier vehículo puede realizar cualquier destino. La asignación se calcula para cada fecha y salida según los viajes ya programados, el recorrido real, los destinos individuales de los pasajeros, la capacidad y las paradas necesarias.
+
+Una reserva compartida guarda el destino de cada pasajero, no solamente un destino común para todo el vehículo. Un mismo vehículo puede llevar pasajeros que bajan en distintas localidades si el itinerario es compatible.
+
+### Orden de búsqueda
+1. Buscar primero una salida/vehículo que llegue directamente al destino solicitado o que ya pase por él.
+2. Entre alternativas compatibles, priorizar el menor desvío y el menor tiempo total adicional, respetando capacidad, butacas, horarios y seguridad.
+3. Si no existe una salida directa, evaluar incorporar al pasajero a un vehículo que ya viaja hacia la Costa y pueda continuar hasta ese destino, aunque eso extienda el recorrido.
+4. Antes de confirmar una asignación extendida, mostrar un aviso claro con el recorrido previsto y el tiempo adicional estimado. El pasajero debe aceptar expresamente; sin aceptación no se confirma esa asignación.
+5. Si rechaza, buscar la próxima salida directa programada para ese destino. Mostrar la fecha concreta y pedir confirmación expresa de esa nueva fecha. La reserva para esa salida sólo se crea/confirmará después de que el pasajero confirme.
+6. Si no existe una próxima salida directa programada, informar que todavía no hay fecha disponible; no inventar una fecha ni confirmar automáticamente.
+
+### Consentimiento y trazabilidad
+Para una asignación extendida guardar como mínimo:
+- alternativa ofrecida y vehículo/salida evaluados;
+- destino solicitado y recorrido/paradas informadas;
+- estimación de tiempo adicional mostrada;
+- decisión expresa del pasajero (aceptó/rechazó);
+- fecha y hora de la decisión y versión del aviso mostrado.
+
+Para la alternativa de próxima salida directa guardar la fecha ofrecida y la confirmación expresa del pasajero. La aceptación del recorrido extendido documenta que fue informado, pero no libera a Puerta Costa de sus obligaciones de transporte, seguridad ni cumplimiento normativo.
+
+### Itinerario y compatibilidad
+- Las paradas de cada vehículo se ordenan geográficamente sobre el recorrido planificado.
+- La asignación debe considerar origen, destino individual, sentido del viaje, fecha, hora/ventana de salida, capacidad y butacas.
+- No basta comparar nombres de localidades ni usar una categoría fija de “costa chica/grande”.
+- Los corredores iniciales sugeridos por operación (Partido de La Costa; Pinamar/Cariló/Valeria del Mar/Ostende/Villa Gesell; Santa Clara/Mar de Cobo/Mar del Plata; sectores de Mar del Plata hasta Miramar) sirven como referencias geográficas, no como vehículos fijos ni límites rígidos.
+- Debe existir una alternativa de revisión administrativa cuando el recorrido no pueda calcularse con confianza o requiera una excepción.
+
+### Consecuencia para base de datos y lógica existente
+El modelo actual que asocia un único destino a un vehículo por fecha y rechaza cualquier destino distinto no satisface este requisito. Antes de activar la asignación dinámica se deberá modelar una salida/itinerario por vehículo, fecha y tramo, y vincular cada reserva/pasajero a su parada de descenso. Revisar la restricción y el trigger de la migración `003_reservation_integrity.sql`: no deben bloquear destinos distintos que formen parte de un mismo itinerario válido; sí deben impedir conflictos reales de butacas, capacidad, exclusividad y recorridos incompatibles. Las pruebas de concurrencia deben cubrir varios destinos por vehículo y aceptación/rechazo del recorrido extendido.
+
+### Criterios de aceptación adicionales
+- Un vehículo puede llevar pasajeros con destinos diferentes y el panel del chofer muestra las paradas en orden.
+- La asignación prioriza una salida directa cuando exista.
+- Si sólo hay alternativa extendida, el pasajero ve el aviso y debe aceptarlo expresamente.
+- Si rechaza, se ofrece una próxima salida directa con fecha real y se espera su confirmación.
+- No se bloquean butacas ni se crea una reserva confirmada antes de la elección del pasajero.
+- La decisión y el aviso quedan registrados y son visibles para administración.
