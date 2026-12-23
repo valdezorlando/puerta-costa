@@ -1,0 +1,57 @@
+# Configuración del backend PostgreSQL — Puerta Costa
+
+Estado: candidato en `security/audit-hardening`. No configurar en producción ni desplegar todavía.
+
+## Dependencias y comandos
+
+Desde la carpeta `backend`:
+
+```bash
+npm ci
+npm run check
+npm test
+npm run migrate
+npm run start:postgres
+```
+
+El comando `start:postgres` ejecuta `server-postgres.js`. El comando de inicio actual de SQLite no se reemplaza hasta superar las pruebas de integración y recibir aprobación de publicación.
+
+## Variables de entorno
+
+| Variable | Uso |
+|---|---|
+| `DATABASE_URL` | Cadena de conexión PostgreSQL. Para pruebas, usar sólo la rama Neon `migration-test`. Nunca guardar el valor en Git. |
+| `NODE_ENV` | Usar `production` al publicar con HTTPS. |
+| `PORT` | Puerto del servicio; Render lo proporciona. |
+| `ALLOWED_ORIGINS` | Orígenes HTTPS permitidos, separados por coma y sin barra final. |
+| `PUBLIC_BASE_URL` | URL pública HTTPS usada en enlaces de pago y reseñas. |
+| `ADMIN_BOOTSTRAP_TOKEN` | Secreto temporal, aleatorio y de un solo uso para crear el primer administrador. Retirarlo del entorno después de crear la cuenta. |
+| `TRUST_PROXY` | `true` sólo si el servicio está detrás de un proxy confiable, como Render. |
+| `PG_POOL_MAX` | Máximo de conexiones PostgreSQL; por defecto 10. |
+| `PGSSL` | Dejar sin definir para usar TLS; `disable` sólo en entorno local aislado. |
+| `PGSSL_REJECT_UNAUTHORIZED` | Por defecto false para compatibilidad con el certificado administrado; evaluar con el proveedor antes de endurecer. |
+
+No configurar `MP_ACCESS_TOKEN`: Mercado Pago permanece deshabilitado. El primer cobro es transferencia manual, con aprobación humana.
+
+## Inicialización
+
+1. Configurar `DATABASE_URL` apuntando a `migration-test`.
+2. Ejecutar `npm run migrate` y verificar las diez migraciones.
+3. Configurar temporalmente `ADMIN_BOOTSTRAP_TOKEN` con un secreto aleatorio largo.
+4. Abrir `/bootstrap.html` mediante HTTPS y crear el usuario administrador.
+5. Retirar `ADMIN_BOOTSTRAP_TOKEN` del entorno y reiniciar el servicio.
+6. Ingresar a `/admin.html`, cambiar la contraseña inicial y crear cuentas de chofer.
+7. No cargar datos reales ni abrir pagos hasta completar pruebas de integración.
+
+## Datos de comprobantes
+
+Los archivos PDF, PNG y JPEG se guardan en la tabla privada `comprobantes` como BYTEA, con límite de 5 MiB por archivo. Sólo un administrador autenticado puede descargarlos. No se habilitó Object Storage externo.
+
+## Pendientes antes de publicar
+
+- Aprobación de proveedor de rutas y tratamiento de coordenadas de pasajeros.
+- Motor de desvíos, cálculo de minutos extra y consentimiento/alternativa automática.
+- Pruebas de integración de la API contra `migration-test` con `DATABASE_URL` de prueba.
+- Configuración de variables en el servicio de staging y pruebas de extremo a extremo.
+- Confirmación de dominio/orígenes HTTPS y aprobación de publicación.
+- Revisión final de credencial antigua de Mercado Pago antes de habilitar cualquier pago online.
