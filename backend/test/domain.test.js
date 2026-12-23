@@ -64,3 +64,10 @@ test("conserva sólo los extras de equipaje permitidos", () => {
   assert.deepEqual(result.extras, { reposera: true, carpa: false, heladerita: true, maletaAdicional: true });
   assert.throws(() => normalizeReservation({ ...valid, extras: { arma: true } }));
 });
+
+
+test("permite omitir el WhatsApp, que el formulario declara opcional", () => {
+  const result = normalizeReservation({ ...valid, telefonoPasajero: "" });
+  assert.equal(result.telefonoPasajero, null);
+  assert.throws(() => normalizeReservation({ ...valid, telefonoPasajero: "telefono-invalido" }));
+});
