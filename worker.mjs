@@ -8,6 +8,9 @@ function setRuntimeEnv(name, value) {
   }
 }
 
+if (process.env.PC_WORKERS_RUNTIME !== "1") {
+  throw new Error("Wrangler debe definir PC_WORKERS_RUNTIME=1 para usar conexiones PostgreSQL por solicitud");
+}
 process.env.APP_STAGE = "staging";
 process.env.TRUST_PROXY = "true";
 setRuntimeEnv("STAGING_BASIC_USER", env.STAGING_BASIC_USER);
