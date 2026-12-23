@@ -67,3 +67,12 @@ test("el limitador cubre los intentos Basic Auth antes del desafío del staging"
   assert.match(source, /stagingCredentialsConfigured/);
   assert.match(source, /Staging bloqueado: faltan credenciales Basic Auth/);
 });
+
+
+test("el staging permite sólo la portada pública de demostración sin Basic Auth", () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "server-postgres.js"), "utf8");
+  assert.match(source, /function isPublicStagingPreviewRequest/);
+  assert.match(source, /\["\\/", "\/index\\.html", "\/app\\.js", "\/estilo\\.css", "\/favicon\\.png", "\/privacidad\\.html"\]/);
+  assert.match(source, /req\.path === "\/disponibilidad"/);
+  assert.match(source, /isPublicStagingPreviewRequest\(req\)/);
+});
