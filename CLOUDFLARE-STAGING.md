@@ -72,3 +72,30 @@ Hyperdrive ya fue creado manualmente en Cloudflare y el usuario confirmó que la
 - El panel mostraba estado `Inactivo` y cero consultas al momento de la verificación; esto es esperable antes de enlazar un Worker y no demuestra por sí solo un error de credenciales.
 
 Todavía no existe un Worker desplegado ni se ha probado una consulta real desde Cloudflare hacia Neon. La configuración Hyperdrive es un recurso existente, pero esta rama **no representa todavía un despliegue funcional**. No introducir contraseñas, API tokens o connection strings en el repositorio o en el chat.
+
+## Adaptador Worker incorporado en la rama
+
+La rama ahora incluye un primer adaptador ejecutable, todavía pendiente de validación en runtime:
+
+- `worker.mjs` usa el servidor HTTP de Workers con `handleAsNodeRequest` y monta la app Express existente.
+- `backend/worker-db.js` crea un `pg.Client` por solicitud, con aislamiento mediante `AsyncLocalStorage`; las consultas y transacciones de una misma solicitud comparten cliente y éste se cierra al finalizar.
+- `backend/db.js` conserva el pool tradicional para Node y selecciona el adaptador por solicitud sólo cuando `PC_WORKERS_RUNTIME=1`.
+- El binding `ASSETS` sirve los archivos estáticos después de que Express aplique Basic Auth, cabeceras y allowlist. `.assetsignore` limita lo que se empaqueta; no se incluye el backend ni la documentación.
+- `wrangler.jsonc` enlaza el Hyperdrive ya creado. La configuración usa el entorno staging y no habilita Mercado Pago.
+
+### Configuración requerida en Cloudflare antes del primer acceso
+
+Configurar desde Workers > Settings > Variables and Secrets (no guardar secretos en Git):
+
+- Variable: `STAGING_BASIC_USER` (nombre de usuario de acceso al staging).
+- Secret: `STAGING_BASIC_PASSWORD` (mínimo 24 caracteres).
+- Secret: `ADMIN_BOOTSTRAP_TOKEN` (token aleatorio fuerte, para crear el primer administrador una sola vez).
+- Variable: `PUBLIC_BASE_URL` (URL HTTPS exacta `workers.dev` que entregue Cloudflare después del primer despliegue).
+- Variable opcional: `ALLOWED_ORIGINS` (orígenes HTTPS adicionales, separados por coma; el mismo origen se reconoce automáticamente).
+- Secret opcional: `ORS_API_KEY`; dejar sin configurar hasta que se pruebe el servicio de rutas.
+
+El Worker no debe exponerse públicamente hasta que Basic Auth esté configurado. El primer despliegue sólo puede ser staging y debe probarse antes de cualquier publicación o dominio.
+
+### Validación automatizada agregada
+
+El workflow ejecuta pruebas unitarias de aislamiento de conexiones y un `wrangler deploy --dry-run` para compilar el bundle sin desplegarlo. Esto no reemplaza el smoke test remoto contra Hyperdrive ni las pruebas reales de login, scrypt, reservas, pagos manuales, reseñas, assets y restauración.
