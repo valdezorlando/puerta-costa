@@ -73,19 +73,28 @@ const resumenPrecio = document.getElementById("resumen-precio");
 window.totalNumerico = 0;
 
 function calcularPrecio() {
-    const destino = selectDestino.value;
+    const destino = String(selectDestino.value || "").trim().toLocaleLowerCase("es-AR");
     const zona = selectZona.value;
-    const base = precioBase[destino] || 0;
+    const base = Object.entries(precioBase).find(function(par) {
+        return par[0].toLocaleLowerCase("es-AR") === destino;
+    });
     const recargo = recargoZona[zona] || 0;
-    let total = 0;
 
-    if (radioButaca.checked) {
-        const cantidadButacas = document.querySelectorAll(".seleccionado").length;
-        total = (base + recargo) * cantidadButacas;
-    } else if (radioEclusivo.checked) {
-        total = (base + recargo) * 5;
+    // No inventamos una tarifa para un vehículo exclusivo ni mostramos $0 como cotización.
+    if (radioEclusivo.checked) {
+        window.totalNumerico = null;
+        resumenPrecio.textContent = "Precio pendiente de cotización · Sujeto a confirmación de administración.";
+        return null;
     }
 
+    const cantidadButacas = document.querySelectorAll(".seleccionado").length;
+    if (!radioButaca.checked || !base || cantidadButacas === 0) {
+        window.totalNumerico = null;
+        resumenPrecio.textContent = "Precio pendiente de confirmación de administración.";
+        return null;
+    }
+
+    let total = (Number(base[1]) + recargo) * cantidadButacas;
     if (checkReposera.checked) total += 5000;
     if (checkCarpa.checked) total += 5000;
     if (checkHeladerita.checked) total += 5000;
@@ -242,7 +251,7 @@ function mostrarResumen() {
         direccionDestino: document.getElementById("direccion_destino").value,
         latDestino: parseFloat(document.getElementById("lat_destino").value) || null,
         lngDestino: parseFloat(document.getElementById("lng_destino").value) || null,
-        total: total
+        total: window.totalNumerico
     };
 
     fetch("/reservas", {
@@ -250,8 +259,16 @@ function mostrarResumen() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(datosReserva)
     })
-    .then(function(respuesta) {
-        return respuesta.json().then(function(data) { return { ok: respuesta.ok, data: data }; });
+    .then(async function(respuesta) {
+        const contentType = respuesta.headers.get("content-type") || "";
+        let data = {};
+        if (contentType.includes("application/json")) {
+            data = await respuesta.json();
+        } else {
+            const body = await respuesta.text();
+            data.error = body || ("El servidor respondió HTTP " + respuesta.status);
+        }
+        return { ok: respuesta.ok, data: data };
     })
     .then(function(resultado) {
         const confirmacion = document.getElementById("confirmacion-servidor");
