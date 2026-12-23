@@ -1,7 +1,7 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "Puerta Costa PostgreSQL API — validación, sesiones, roles, reseñas y tramos",
+  "description": "Puerta Costa PostgreSQL: API segura, operaciones de flota, reseñas y validaciones",
   "main": "index.js",
   "scripts": {
     "test": "node --test",
