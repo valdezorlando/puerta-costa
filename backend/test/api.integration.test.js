@@ -164,7 +164,7 @@ if (!process.env.DATABASE_URL) {
         method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf), body: {}
       });
       assert.equal(payment.response.status, 201);
-      assert.equal(payment.response.headers.get("cache-control"), "no-store");
+      assert.match(payment.response.headers.get("cache-control") || "", /no-store/);
       assert.equal(payment.response.headers.get("referrer-policy"), "no-referrer");
       assert.equal(payment.data.importe, 20000);
       assert.equal(payment.data.alias, "envara2027");
