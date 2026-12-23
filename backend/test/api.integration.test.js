@@ -236,7 +236,7 @@ if (!process.env.DATABASE_URL) {
       assert.equal(invite.response.status, 201);
       const reviewToken = new URL(invite.data.invitacion).searchParams.get("token");
       const review = await request("/resenas", {
-        method: "POST", body: { token: reviewToken, puntaje: 5, comentario: "Viaje puntual y muy bueno", nombrePublico: "Pasajero CI" }
+        method: "POST", body: { token: reviewToken, puntaje: 5, comentario: "Viaje puntual y muy bueno", nombrePublico: "Pasajero 5491100000015" }
       });
       assert.equal(review.response.status, 201);
       assert.equal(review.data.resena.estado, "pendiente");
@@ -262,6 +262,7 @@ if (!process.env.DATABASE_URL) {
       assert.equal(visible.response.status, 200);
       assert.equal(visible.data.length, 1);
       assert.equal(visible.data[0].respuesta, "Gracias por viajar con Puerta Costa.");
+      assert.equal(visible.data[0].nombrePublico, "Pasajero [dato privado]");
 
       const returnDate = futureDate(35);
       const roundTripDate = futureDate(31);
