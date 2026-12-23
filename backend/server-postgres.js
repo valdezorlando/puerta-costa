@@ -737,7 +737,7 @@ app.post("/recorridos/consentimiento", async (req, res, next) => {
       const nextState = isAlternative
         ? (aceptar ? "alternativa_confirmada" : "rechazado")
         : (aceptar ? "aceptado" : "rechazado");
-      await client.query(
+      const updated = await client.query(
         `UPDATE reservas SET desvio_estado=$1, acepta_recorrido_extendido=$2,
           fecha_alternativa_confirmada=$3, desvio_token_hash=NULL,
           desvio_token_expira_en=NULL, desvio_respuesta_en=NOW()
