@@ -99,3 +99,15 @@ El Worker no debe exponerse públicamente hasta que Basic Auth esté configurado
 ### Validación automatizada agregada
 
 El workflow ejecuta pruebas unitarias de aislamiento de conexiones y un `wrangler deploy --dry-run` para compilar el bundle sin desplegarlo. Esto no reemplaza el smoke test remoto contra Hyperdrive ni las pruebas reales de login, scrypt, reservas, pagos manuales, reseñas, assets y restauración.
+
+### Despliegue automatizado de staging
+
+Se agregó `.github/workflows/deploy-staging.yml`. Sólo despliega `puerta-costa-staging`, sólo desde la rama `cloudflare/zero-cost-staging` y exige marcar la confirmación manual `confirm_staging`.
+
+Antes de ejecutarlo:
+- En GitHub > Settings > Secrets and variables > Actions, crear el secret `CLOUDFLARE_API_TOKEN`. El token debe limitarse a la cuenta de Puerta Costa con permiso de edición de Workers Scripts y lectura de Account Settings. No usar un Global API Key.
+- En Cloudflare > Workers > puerta-costa-staging > Settings > Variables and Secrets, configurar `STAGING_BASIC_PASSWORD` y `ADMIN_BOOTSTRAP_TOKEN` como secretos antes de abrir la URL.
+- Después del primer despliegue, copiar la URL HTTPS `workers.dev` y guardarla como variable `PUBLIC_BASE_URL` (sin barra final). `ALLOWED_ORIGINS` sólo es necesario para orígenes externos adicionales.
+- El workflow corre auditoría, sintaxis, pruebas y luego despliega; nunca apunta a producción ni modifica DNS.
+
+No poner el token de Cloudflare ni los secretos de la aplicación en el repositorio o en el chat.
