@@ -36,7 +36,7 @@ No configurar `MP_ACCESS_TOKEN`: Mercado Pago permanece deshabilitado. El primer
 ## Inicialización
 
 1. Configurar `DATABASE_URL` apuntando a `migration-test`.
-2. Ejecutar `npm run migrate` y verificar las diez migraciones.
+2. Ejecutar `npm run migrate` y verificar las doce migraciones.
 3. Configurar temporalmente `ADMIN_BOOTSTRAP_TOKEN` con un secreto aleatorio largo.
 4. Abrir `/bootstrap.html` mediante HTTPS y crear el usuario administrador.
 5. Retirar `ADMIN_BOOTSTRAP_TOKEN` del entorno y reiniciar el servicio.
@@ -50,7 +50,7 @@ Los archivos PDF, PNG y JPEG se guardan en la tabla privada `comprobantes` como 
 ## Pendientes antes de publicar
 
 - Aprobación de proveedor de rutas y tratamiento de coordenadas de pasajeros.
-- Motor de desvíos, cálculo de minutos extra y consentimiento/alternativa automática.
+- Completar integración de la evaluación de desvíos con la pantalla operativa de administración y verificar las coordenadas de cada recorrido.\n- Pruebas HTTP de extremo a extremo del consentimiento y de la oferta/confirmación de salida directa.
 - Pruebas de integración de la API contra `migration-test` con `DATABASE_URL` de prueba.
 - Configuración de variables en el servicio de staging y pruebas de extremo a extremo.
 - Confirmación de dominio/orígenes HTTPS y aprobación de publicación.
@@ -65,3 +65,5 @@ La clave se configura como `ORS_API_KEY` en el entorno del servidor, nunca en Gi
 La comparación usa dos recorridos: ruta actual y ruta propuesta con la nueva parada. Si el tiempo adicional redondeado hacia arriba alcanza 15 minutos, el resultado exige consentimiento expreso. La integración debe persistir el cálculo y la respuesta del pasajero en la reserva; si rechaza, debe ofrecer una salida directa disponible y esperar confirmación. No se confirma ni asigna automáticamente por el mero cálculo.
 
 Antes de habilitar llamadas reales: actualizar la política de privacidad para informar el tratamiento de coordenadas, incorporar atribución visible a OpenRouteService/HeiGIT y cumplir CC-BY-SA 4.0. El límite operativo y la disponibilidad del proveedor deben tratarse como externos: ante error, timeout o falta de clave, no inventar tiempos y derivar a revisión manual.
+
+\n## Consentimiento de recorridos extendidos — candidato\n\nLa migración `012_detour_consent_state` incorpora estados persistentes para la evaluación, aceptación/rechazo y alternativa directa. El administrador autenticado puede evaluar un desvío mediante `POST /admin/reservas/:id/evaluar-recorrido`, enviando dos listas de coordenadas revisadas: `originalCoordinates` y `proposedCoordinates`, en formato `[[lng,lat], ...]`. El servidor consulta OpenRouteService y, si el extra alcanza 15 minutos, genera un enlace de un solo uso en `/recorrido.html` con vencimiento de 48 horas. El pasajero acepta o rechaza expresamente; el sistema no confirma la reserva.\n\nSi rechaza, administración puede ofrecer una salida futura directa mediante `POST /admin/reservas/:id/alternativa-directa` con `viajeId` y `paradaId`. La salida debe estar sin iniciar, ser de ida, tener parada coincidente con el destino y una fecha posterior a la solicitada. El pasajero debe confirmar esa alternativa desde el mismo tipo de enlace. La asignación queda bloqueada mientras la decisión esté pendiente, rechazada, en revisión manual o la alternativa no esté confirmada.\n\n**Límite actual:** la pantalla de administración todavía no construye ni envía automáticamente las dos listas de coordenadas; la evaluación requiere una acción operativa autenticada y coordenadas verificadas. No usar coordenadas aproximadas ni cargar direcciones o datos personales en el proveedor. Si faltan puntos, falla el proveedor o no está configurada la clave, el sistema deriva a revisión manual. La oferta de salida directa también requiere que administración compruebe disponibilidad real antes de enviarla.\n
