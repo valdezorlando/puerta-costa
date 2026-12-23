@@ -403,3 +403,6 @@ La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a a
 - Se añadieron pruebas que verifican rechazo con origen externo y con encabezado Origin ausente. Las mutaciones normales del flujo de integración usan el origen permitido.
 - Impacto: clientes administrativos no navegador o integraciones que antes omitían Origin deberán enviarlo explícitamente y estar en ALLOWED_ORIGINS. El frontend del propio sitio ya usa peticiones same-origin y no debería necesitar cambios.
 - Verificación en staging: intentar una mutación administrativa autenticada con CSRF válido pero sin Origin y con Origin externo; ambas deben devolver 403. Repetir desde el panel bajo el origen oficial y comprobar que la operación legítima siga funcionando.
+### Regresión de cliente — tokens fuera de query verificada por CI
+- Se amplió `backend/test/frontend-security.test.js` para exigir que los clientes de pago, opinión y consentimiento lean el token desde `window.location.hash`, y que los detalles de pago/recorrido se soliciten mediante POST sin query token.
+- Esta prueba impide que una modificación futura reintroduzca accidentalmente tokens bearer en las URL de las peticiones fetch.
