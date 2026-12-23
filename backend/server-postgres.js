@@ -3,6 +3,7 @@
 const express = require("express");
 const cors = require("cors");
 const crypto = require("node:crypto");
+const path = require("node:path");
 const { promisify } = require("node:util");
 const { pool, withTransaction } = require("./db");
 const { normalizeReservation } = require("./domain");
@@ -18,6 +19,8 @@ const allowedOrigins = new Set((process.env.ALLOWED_ORIGINS || "")
 app.disable("x-powered-by");
 if (process.env.TRUST_PROXY === "true") app.set("trust proxy", 1);
 app.use(express.json({ limit: "32kb" }));
+app.use((req, res, next) => req.path.startsWith("/backend/") ? res.sendStatus(404) : next());
+app.use(express.static(path.join(__dirname, ".."), { index: "index.html", dotfiles: "deny" }));
 app.use(cors({
   credentials: true,
   origin(origin, callback) {
