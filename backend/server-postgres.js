@@ -515,6 +515,15 @@ app.post("/chofer/viajes/:id/estado", requireAuth, requireRole("chofer"), requir
       if ((estado === "en_curso" && trip.rows[0].estado !== "no_iniciado") || (estado === "finalizado" && trip.rows[0].estado !== "en_curso")) {
         const error = new Error("Transición de estado no permitida para esta salida"); error.status = 409; throw error;
       }
+      if (estado === "en_curso") {
+        const pending = await client.query(
+          "SELECT COUNT(*)::int AS total FROM reservas WHERE (viaje_id=$1 OR viaje_vuelta_id=$1) AND estado_reserva <> 'confirmada'",
+          [req.params.id]
+        );
+        if (pending.rows[0].total > 0) {
+          const error = new Error("La salida tiene solicitudes o pagos pendientes; administración debe confirmarlas antes de iniciar"); error.status = 409; throw error;
+        }
+      }
       const updated = await client.query(
         "UPDATE viajes SET estado=$1, hora_inicio=CASE WHEN $1='en_curso' THEN NOW()::text ELSE hora_inicio END, hora_fin=CASE WHEN $1='finalizado' THEN NOW()::text ELSE hora_fin END WHERE id=$2 RETURNING id, estado",
         [estado, req.params.id]
@@ -549,7 +558,7 @@ app.post("/chofer/reservas/:id/recoger", requireAuth, requireRole("chofer"), req
            estado_recogida_vuelta=CASE WHEN v.tramo='vuelta' THEN 'recogido' ELSE r.estado_recogida_vuelta END,
            hora_recogida_vuelta=CASE WHEN v.tramo='vuelta' THEN NOW()::text ELSE r.hora_recogida_vuelta END
        FROM viajes v JOIN asignaciones_chofer a ON a.auto=v.auto AND a.activa=TRUE AND a.usuario_id=$3
-       WHERE r.id=$1 AND v.id=$2 AND v.estado='en_curso' AND (r.viaje_id=v.id OR r.viaje_vuelta_id=v.id)
+       WHERE r.id=$1 AND r.estado_reserva='confirmada' AND v.id=$2 AND v.estado='en_curso' AND (r.viaje_id=v.id OR r.viaje_vuelta_id=v.id)
        RETURNING r.id, r.estado_recogida, r.estado_recogida_vuelta`,
       [req.params.id, viajeId, req.auth.user.id]
     );
