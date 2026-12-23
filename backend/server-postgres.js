@@ -95,9 +95,10 @@ const rateLimiter = createRateLimiter({
 });
 app.use(rateLimiter);
 // Límite específico para evitar spam en el formulario público: 5 solicitudes por IP cada 15 minutos.
+// Límite público razonable para hogares/grupos que envían varias solicitudes desde una misma IP.
 const reservationRateLimiter = createRateLimiter({
-  authLimit: 5,
-  generalLimit: 5,
+  authLimit: 20,
+  generalLimit: 20,
   windowMs: 15 * 60 * 1000
 });
 
