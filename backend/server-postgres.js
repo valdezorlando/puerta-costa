@@ -7,7 +7,7 @@ const path = require("node:path");
 const { promisify } = require("node:util");
 const { pool, withTransaction } = require("./db");
 const { normalizeReservation, isIsoDate } = require("./domain");
-const { createRoutingClient, validateCoordinates } = require("./routing");
+const { createRoutingClient, validateCoordinates, getDetourConsentThreshold } = require("./routing");
 
 const scrypt = promisify(crypto.scrypt);
 const app = express();
@@ -611,7 +611,14 @@ app.post("/admin/reservas/:id/evaluar-recorrido", requireAuth, requireRole("admi
     if (!reservation.rowCount || ["cancelada", "finalizada"].includes(reservation.rows[0].estado_reserva)) {
       return res.status(409).json({ error: "La solicitud no está disponible para evaluar un recorrido" });
     }
-    const assessment = await routingClient.assessDetour(original, proposed, 15);
+    const thresholdMinutes = getDetourConsentThreshold();
+    if (thresholdMinutes === null) {
+      await pool.query("UPDATE reservas SET desvio_estado='revision_manual' WHERE id=$1", [req.params.id]);
+      return res.status(503).json({
+        error: "El umbral de consentimiento por desvío no está configurado. La solicitud queda en revisión manual y no se enviará ninguna propuesta automática."
+      });
+    }
+    const assessment = await routingClient.assessDetour(original, proposed, thresholdMinutes);
     if (!assessment.requiresPassengerConsent) {
       await pool.query(
         `UPDATE reservas SET recorrido_extendido_minutos=$1, acepta_recorrido_extendido=FALSE,
