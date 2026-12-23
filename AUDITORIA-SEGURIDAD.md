@@ -381,3 +381,9 @@ La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a a
 - No hay servicios Render visibles en el workspace conectado. No se pudo ejecutar prueba HTTP contra staging ni comprobar certificado del dominio público, configuración real de Neon, DNS o variables secretas.
 - Todas las pruebas PostgreSQL reportadas arriba usan una base efímera creada por GitHub Actions. No certifican conectividad/TLS de Neon en vivo.
 - Mantener pagos online deshabilitados, no modificar DNS ni publicar hasta completar staging, prueba manual de navegador, backups/restauración, configuración de secretos y aprobación de despliegue.
+### Última verificación HTTP — bootstrap sin caché — 23/12/2026
+- GitHub Actions run 186, commit `a89eea4673d1f05fb2dd4957752e9e3699ec70f6`: `success`.
+- `npm audit --omit=dev --audit-level=high`: 0 vulnerabilidades.
+- `npm test`: 26 aprobadas, 0 fallidas, 0 omitidas; `npm run check`, instalación lockfile y migraciones repetidas correctas.
+- La prueba HTTP abre `/bootstrap.html` y exige `Cache-Control: private, no-store` y `Referrer-Policy: no-referrer`. Así se protege la página de inicialización del primer administrador contra caché del navegador/proxy y filtración por Referer.
+- El comentario y esta documentación dejan claro que CSP está en Report-Only, sólo visible en consola del navegador y sin collector remoto configurado.
