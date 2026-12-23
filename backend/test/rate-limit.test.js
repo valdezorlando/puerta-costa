@@ -49,13 +49,13 @@ test("los contadores se reinician al vencer la ventana", () => {
 });
 
 test("el almacenamiento queda acotado y expulsa la entrada menos reciente", () => {
-  const limiter = createRateLimiter({ generalLimit: 100, maxEntries: 2 });
-  request(limiter, { ip: "192.0.2.1", path: "/reservas" });
-  request(limiter, { ip: "192.0.2.2", path: "/reservas" });
-  request(limiter, { ip: "192.0.2.1", path: "/reservas" }); // refresca la entrada 1
-  request(limiter, { ip: "192.0.2.3", path: "/reservas" }); // expulsa la entrada 2
-  assert.equal(limiter.storeSize, 2);
+  const limiter = createRateLimiter({ generalLimit: 1, maxEntries: 2 });
+  assert.equal(request(limiter, { ip: "192.0.2.1", path: "/reservas" }).passed, true);
   assert.equal(request(limiter, { ip: "192.0.2.2", path: "/reservas" }).passed, true);
+  assert.equal(request(limiter, { ip: "192.0.2.1", path: "/reservas" }).statusCode, 429); // refresca la entrada 1
+  assert.equal(request(limiter, { ip: "192.0.2.3", path: "/reservas" }).passed, true); // expulsa la entrada 2
+  assert.equal(limiter.storeSize, 2);
+  assert.equal(request(limiter, { ip: "192.0.2.2", path: "/reservas" }).passed, true); // la entrada expulsada empieza limpia
   assert.equal(limiter.storeSize, 2);
 });
 
