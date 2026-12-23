@@ -147,17 +147,23 @@ app.post("/auth/bootstrap", async (req, res, next) => {
         typeof password !== "string" || password.length < 12 || password.length > 200) {
       return res.status(400).json({ error: "Usuario inválido o contraseña menor a 12 caracteres" });
     }
-    const count = await pool.query("SELECT COUNT(*)::int AS total FROM usuarios");
-    if (count.rows[0].total !== 0) return res.status(409).json({ error: "El administrador inicial ya fue creado" });
     const salt = crypto.randomBytes(16).toString("hex");
     const hash = (await scrypt(password, salt, 64)).toString("hex");
-    const created = await pool.query(
-      "INSERT INTO usuarios (username, password_hash, password_salt, rol) VALUES ($1, $2, $3, 'admin') RETURNING id, username, rol",
-      [username, hash, salt]
-    );
+    const created = await withTransaction(async (client) => {
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('puerta-costa:admin-bootstrap'))");
+      const count = await client.query("SELECT COUNT(*)::int AS total FROM usuarios");
+      if (count.rows[0].total !== 0) {
+        const error = new Error("El administrador inicial ya fue creado"); error.status = 409; throw error;
+      }
+      const user = await client.query(
+        "INSERT INTO usuarios (username, password_hash, password_salt, rol) VALUES ($1, $2, $3, 'admin') RETURNING id, username, rol",
+        [username, hash, salt]
+      );
+      return user.rows[0];
+    });
     delete process.env.ADMIN_BOOTSTRAP_TOKEN;
-    const csrf = await createSession(created.rows[0], res);
-    res.status(201).json({ user: created.rows[0], csrfToken: csrf });
+    const csrf = await createSession(created, res);
+    res.status(201).json({ user: created, csrfToken: csrf });
   } catch (error) { next(error); }
 });
 
