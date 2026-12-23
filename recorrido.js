@@ -7,7 +7,11 @@
   const alternativeDate = document.getElementById("fecha-alternativa");
   const accept = document.getElementById("aceptar");
   const reject = document.getElementById("rechazar");
-  const token = new URLSearchParams(window.location.search).get("token");
+  const queryParams = new URLSearchParams(window.location.search);
+  const fragmentParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  const token = fragmentParams.get("token") || queryParams.get("token");
+
+  // Compatibilidad temporal con enlaces viejos que llevaban token en query.
   if (token) window.history.replaceState({}, document.title, window.location.pathname);
 
   if (!token || token.length < 32 || token.length > 128) {
@@ -23,8 +27,10 @@
 
   async function load() {
     try {
-      const response = await fetch("/recorridos/consentimiento?token=" + encodeURIComponent(token), {
-        headers: { Accept: "application/json" },
+      const response = await fetch("/recorridos/consentimiento/detalle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ token }),
         cache: "no-store"
       });
       const data = await response.json();
@@ -67,12 +73,14 @@
       const response = await fetch("/recorridos/consentimiento", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ token, aceptar: acceptance })
+        body: JSON.stringify({ token, aceptar: acceptance }),
+        cache: "no-store"
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "No se pudo registrar la respuesta");
       detail.hidden = true;
       status.textContent = data.mensaje;
+      window.history.replaceState({}, document.title, window.location.pathname);
     } catch (error) {
       status.textContent = error.message;
       buttons(false);
