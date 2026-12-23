@@ -432,17 +432,15 @@ La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a a
 
 ## Estado actualizado de la rama y límites operativos — 23/12/2026
 
-Esta sección reemplaza cualquier cifra anterior de distancia entre ramas; las entradas anteriores quedan como histórico de la fecha en que se escribieron.
+Las cifras anteriores de distancia entre ramas corresponden a verificaciones históricas y quedan reemplazadas por esta sección.
 
-- Punta actual de `security/audit-hardening`: `aba101e0dce21e1dd49b6576e793c979c9de88aa`.
-- Punta actual de `main`: `7de6f529c7db1b2b6fc353992a407c6379882be1`.
-- Comparación confirmada por GitHub: la candidata está **330 commits por delante y 0 por detrás**. No hacer merge masivo ni cambiar la rama predeterminada.
-- Desde el commit de código probado por CI (`51ace2a4290623027f6fabb12b6ffe8a747433ea)) hay tres commits posteriores, todos limitados a `AUDITORIA-SEGURIDAD.md`; no cambiaron código de ejecución, migraciones, pruebas ni workflow.
-- GitHub Actions run [201](https://github.com/valdezorlando/puerta-costa/actions/runs/51250070385) terminó `success`. El job `lock-and-test` completó instalación desde lockfile, auditoría de dependencias, migraciones y verificación de idempotencia, `npm run check` y `npm test`. Resultado registrado: 27 pruebas aprobadas, 0 fallidas y 0 omitidas; auditoría de producción sin vulnerabilidades de severidad alta.
-- La consulta actual de rulesets devuelve una lista vacía. La lectura de protección específica de `main` devolvió 403 `Resource not accessible by integration`; por tanto, esta sesión no puede volver a certificar desde API el estado de Branch protection. Revisarlo desde GitHub Settings antes de aceptar un PR.
+- `main` conserva el commit `7de6f529c7db1b2b6fc353992a407c6379882be1`.
+- La punta de la rama candidata antes de esta corrección documental era `1e6847e26b3679da286d010662afa94da66b0877`, con 332 commits por delante y 0 por detrás. Esta actualización añade un único commit documental; al incorporarse, la distancia queda en **333 commits por delante y 0 por detrás**. El hash exacto de la nueva punta es el commit creado por esta actualización.
+- Desde el commit de código probado por CI (`51ace2a4290623027f6fabb12b6ffe8a747433ea)) sólo se agregaron cambios documentales; no se modificaron código de ejecución, migraciones, pruebas ni workflow. Por ese motivo no se disparó una nueva CI por los cambios de documentación.
+- GitHub Actions run [201](https://github.com/valdezorlando/puerta-costa/actions/runs/51250070385) terminó `success`. El job `lock-and-test` completó instalación desde lockfile, auditoría de dependencias, migraciones y verificación de idempotencia, `npm run check` y `npm test`. Resultado: 27 pruebas aprobadas, 0 fallidas y 0 omitidas; auditoría de dependencias de producción sin vulnerabilidades de severidad alta.
+- La consulta actual de rulesets devuelve una lista vacía. La lectura de protección específica de `main` devolvió 403 `Resource not accessible by integration`; esta sesión no puede certificar desde API el estado actual de Branch protection. Revisarlo desde GitHub Settings antes de aceptar un PR.
 - Render: el workspace conectado no devuelve servicios, incluidos previews. No se creó staging ni se desplegó el candidato.
-- El limitador implementado sigue siendo local a cada proceso: 12 solicitudes/minuto para rutas `/auth` y 90/minuto para las demás, por IP y ruta. No es un límite distribuido; se reinicia con el proceso y varias instancias pueden repartir las solicitudes. Antes de escalar, añadir protección compartida de CDN/WAF o almacenamiento distribuido.
-- Cuando se despliegue en Render, revisar `TRUST_PROXY=true` para que Express use la IP del cliente detrás del proxy confiable configurado por Render. La aplicación confía en un salto de proxy; no activar esta opción en un entorno expuesto directamente sin revisar su topología.
+- El limitador sigue siendo local a cada proceso: 12 solicitudes/minuto para rutas `/auth` y 90/minuto para las demás, por IP y ruta. No es un límite distribuido; se reinicia con el proceso y varias instancias pueden repartir solicitudes. Antes de escalar, añadir protección compartida de CDN/WAF o almacenamiento distribuido.
+- En Render, revisar `TRUST_PROXY=true` para que Express use la IP del cliente detrás del proxy confiable configurado. La aplicación confía en un salto de proxy; no activar esta opción en un entorno expuesto directamente sin revisar su topología.
 - Permanecen sin validación real: conexión TLS a Neon, secreto de staging, proveedor ORS con clave real, DNS/certificado/headers del dominio, flujo navegador completo, restauración de backups y permisos del administrador inicial.
 - Mercado Pago continúa deshabilitado. No cargar `MP_ACCESS_TOKEN`, no aceptar pagos reales, no modificar DNS, no publicar ni fusionar hasta cerrar la validación de staging y la revisión del conjunto de cambios.
-
