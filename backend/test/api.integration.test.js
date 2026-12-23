@@ -81,6 +81,7 @@ if (!process.env.DATABASE_URL) {
       assert.match(cspReportOnly, /default-src 'self'/);
       assert.match(cspReportOnly, /script-src 'self' https:\/\/unpkg\.com/);
       assert.match(cspReportOnly, /connect-src 'self' https:\/\/nominatim\.openstreetmap\.org/);
+      assert.match(cspReportOnly, /img-src .*https:\/\/unpkg\.com/);
 
       for (const path of ["/admin/reservas", "/admin/flota", "/admin/pagos", "/admin/resenas", "/admin/ubicaciones", "/chofer/me"]) {
         const denied = await request(path);
