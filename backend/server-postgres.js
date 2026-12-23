@@ -605,14 +605,21 @@ app.post("/admin/reservas/:id/invitacion-resena", requireAuth, requireRole("admi
       if (!reservation.rowCount || reservation.rows[0].estado_reserva !== "finalizada") {
         const error = new Error("La invitación sólo se genera para un viaje finalizado"); error.status = 409; throw error;
       }
-      const exists = await client.query("SELECT usado_en FROM resena_invitaciones WHERE reserva_id=$1", [req.params.id]);
-      if (exists.rowCount) {
-        const error = new Error("Esta reserva ya tiene una invitación emitida"); error.status = 409; throw error;
+      const exists = await client.query("SELECT id, usado_en FROM resena_invitaciones WHERE reserva_id=$1 FOR UPDATE", [req.params.id]);
+      if (exists.rowCount && exists.rows[0].usado_en) {
+        const error = new Error("La invitación de esta reserva ya fue utilizada"); error.status = 409; throw error;
       }
-      await client.query(
-        "INSERT INTO resena_invitaciones (reserva_id, token_hash, expira_en) VALUES ($1,$2,NOW()+INTERVAL '30 days')",
-        [req.params.id, sha256(token)]
-      );
+      if (exists.rowCount) {
+        await client.query(
+          "UPDATE resena_invitaciones SET token_hash=$1, expira_en=NOW()+INTERVAL '30 days', usado_en=NULL, creado_en=NOW() WHERE id=$2",
+          [sha256(token), exists.rows[0].id]
+        );
+      } else {
+        await client.query(
+          "INSERT INTO resena_invitaciones (reserva_id, token_hash, expira_en) VALUES ($1,$2,NOW()+INTERVAL '30 days')",
+          [req.params.id, sha256(token)]
+        );
+      }
       return reservation.rows[0].id;
     });
     res.status(201).json({ reservaId: result, invitacion: baseUrl.replace(/\/$/, "") + "/opinar.html?token=" + encodeURIComponent(token) });
