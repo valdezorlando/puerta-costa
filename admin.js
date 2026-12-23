@@ -78,8 +78,11 @@ async function loadReservations() {
       invite.onclick=async()=>{try{const result=await api("/admin/reservas/"+item.id+"/invitacion-resena",{method:"POST",body:"{}"});const link=document.createElement("a");link.href=result.invitacion;link.textContent="Abrir invitación";link.target="_blank";link.rel="noopener";actionCell.replaceChildren(link);status("Invitación creada. Compartila sólo con el pasajero de esta reserva.","success");}catch(e){status(e.message,"error");}};
       actionCell.appendChild(invite);
     } else {
-      addAssignmentControl(actionCell,item,"ida",item.fechaIda,item.viajeId);
-      if(item.fechaVuelta) addAssignmentControl(actionCell,item,"vuelta",item.fechaVuelta,item.viajeVueltaId);
+      const detourBlocksAssignment=["pendiente","rechazado","alternativa_ofrecida","revision_manual"].includes(item.desvioEstado);
+      if(!detourBlocksAssignment){
+        addAssignmentControl(actionCell,item,"ida",item.fechaIda,item.viajeId);
+        if(item.fechaVuelta) addAssignmentControl(actionCell,item,"vuelta",item.fechaVuelta,item.viajeVueltaId);
+      }
       if(item.estado==="pendiente_confirmacion"){
         const related=(window.payments||[]).filter(p=>String(p.reservaId)===String(item.id));
         const latest=related[0];
