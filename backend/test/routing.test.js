@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createRoutingClient, validateCoordinates, DEFAULT_BASE_URL } = require("../routing");
+const { createRoutingClient, validateCoordinates, getDetourConsentThreshold, DEFAULT_BASE_URL } = require("../routing");
 
 test("valida coordenadas [longitud, latitud] y límites", () => {
   assert.deepEqual(validateCoordinates([[-58.4, -34.6], [-57.5, -37.1]]), [[-58.4, -34.6], [-57.5, -37.1]]);
@@ -34,7 +34,16 @@ test("envía únicamente coordenadas al endpoint oficial y extrae métricas", as
   assert.deepEqual(result, { durationSeconds: 3600, distanceMeters: 120000 });
 });
 
-test("activa consentimiento al alcanzar 15 minutos y no antes", async () => {
+test("no inventa un umbral de consentimiento si no está configurado", () => {
+  assert.equal(getDetourConsentThreshold(undefined), null);
+  assert.equal(getDetourConsentThreshold(""), null);
+  assert.equal(getDetourConsentThreshold("0"), null);
+  assert.equal(getDetourConsentThreshold("241"), null);
+  assert.equal(getDetourConsentThreshold("15.5"), null);
+  assert.equal(getDetourConsentThreshold("15"), 15);
+});
+
+test("activa consentimiento al alcanzar el umbral explícito", async () => {
   const durations = [3600, 4490];
   const client = createRoutingClient({
     apiKey: "test-key",
@@ -43,7 +52,7 @@ test("activa consentimiento al alcanzar 15 minutos y no antes", async () => {
       json: async () => ({ routes: [{ summary: { duration: durations.shift(), distance: 1000 } }] })
     })
   });
-  const result = await client.assessDetour([[-58.4, -34.6], [-57.5, -37.1]], [[-58.4, -34.6], [-57.5, -37.1]]);
+  const result = await client.assessDetour([[-58.4, -34.6], [-57.5, -37.1]], [[-58.4, -34.6], [-57.5, -37.1]], 15);
   assert.equal(result.extraMinutes, 15);
   assert.equal(result.requiresPassengerConsent, true);
   assert.equal(result.thresholdMinutes, 15);
