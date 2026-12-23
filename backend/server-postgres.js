@@ -205,6 +205,21 @@ app.use((req, res, next) => {
   return publicFrontend(req, res, next);
 });
 
+// Autoriza el origen exacto de la propia solicitud además de los orígenes
+// explícitos configurados. Esto permite el uso same-origin en workers.dev sin
+// abrir CORS a dominios arbitrarios.
+app.use((req, res, next) => {
+  const origin = req.get("origin");
+  if (origin) {
+    try {
+      const parsedOrigin = new URL(origin);
+      const sameOrigin = parsedOrigin.origin === req.protocol + "://" + req.get("host");
+      if (sameOrigin) allowedOrigins.add(parsedOrigin.origin);
+    } catch (_) {}
+  }
+  next();
+});
+
 app.use(cors({
   credentials: true,
   origin(origin, callback) {
