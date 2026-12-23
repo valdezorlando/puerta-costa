@@ -803,6 +803,24 @@ app.post("/admin/reservas/:id/solicitar-transferencia", requireAuth, requireRole
   } catch (error) { next(error); }
 });
 
+app.get("/pagos/detalle", async (req, res, next) => {
+  try {
+    const token = req.query.token;
+    if (typeof token !== "string" || token.length < 32 || token.length > 128) {
+      return res.status(410).json({ error: "El enlace de pago no es válido o venció" });
+    }
+    const result = await pool.query(
+      `SELECT p.importe, p.alias_destino AS alias, i.expira_en AS "expiraEn"
+       FROM pagos_invitaciones i JOIN pagos p ON p.id=i.pago_id
+       WHERE i.token_hash=$1 AND i.usado_en IS NULL AND i.expira_en>NOW()
+         AND p.estado='pendiente_revision'`,
+      [sha256(token)]
+    );
+    if (!result.rowCount) return res.status(410).json({ error: "El enlace de pago no es válido o venció" });
+    res.json(result.rows[0]);
+  } catch (error) { next(error); }
+});
+
 app.post("/pagos/comprobante",
   express.raw({ type: ["image/jpeg", "image/png", "application/pdf"], limit: "5mb" }),
   async (req, res, next) => {
@@ -920,6 +938,7 @@ app.post("/crear-pago", (req, res) => res.status(503).json({
 app.use((error, req, res, next) => {
   console.error("Error API Puerta Costa:", error.message);
   if (res.headersSent) return next(error);
+  if (error.type === "entity.too.large") return res.status(413).json({ error: "El comprobante supera el límite de 5 MiB" });
   if (["23P01", "23505", "23514"].includes(error.code)) {
     return res.status(409).json({ error: "La operación entra en conflicto con una reserva o regla de integridad existente" });
   }
