@@ -2,7 +2,8 @@
 -- La parada alternativa sólo se asigna después de aceptación expresa del pasajero.
 ALTER TABLE reservas
   ADD COLUMN IF NOT EXISTS alternativa_tipo TEXT,
-  ADD COLUMN IF NOT EXISTS parada_alternativa_id BIGINT REFERENCES viaje_paradas(id) ON DELETE SET NULL;
+  ADD COLUMN IF NOT EXISTS parada_alternativa_id BIGINT REFERENCES viaje_paradas(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS desvio_respuesta_en TIMESTAMPTZ;
 
 DO $block$
 BEGIN
