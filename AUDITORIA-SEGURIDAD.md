@@ -236,3 +236,15 @@ La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a a
 - El punto de entrada del backend sigue siendo SQLite; no se cambió a PostgreSQL ni se desplegó. No se activaron cobros ni se modificó DNS.
 
 - La pantalla administrativa se amplió para permitir la comparación de recorrido actual/propuesto mediante dos listas JSON de coordenadas verificadas, llamando a `POST /admin/reservas/:id/evaluar-recorrido`. El enlace de consentimiento del pasajero queda visible tras actualizar el panel. La interfaz advierte que sólo deben pegarse coordenadas, sin nombres ni direcciones. Esto resuelve la ausencia del control operativo, pero no sustituye la verificación de coordenadas ni la prueba real con una clave ORS en staging.
+
+
+### Verificación de cierre de esta sesión — 23/12/2026
+
+- El workflow de GitHub Actions para la interfaz de evaluación de recorridos finalizó en **success**: `npm ci`, `npm run check` y `npm test`; 14/14 pruebas unitarias pasaron, sin fallos ni omisiones. Ejecución 82.
+- La interfaz de administración ahora incluye campos separados para el recorrido actual y el propuesto, formato JSON `[[lng,lat],...]`, y un botón que llama al endpoint de evaluación. Tras una evaluación que exige consentimiento, el enlace se presenta en el estado del panel. La interfaz advierte que no se ingresen nombres ni direcciones.
+- Revisión de Neon: `migration-test` está `ready`, registra 15 migraciones (001–015) y tiene 15 tablas públicas. Recuento confirmado: cero filas en reservas, usuarios, sesiones, pagos, comprobantes y reseñas.
+- Revisión de Neon `main`: no existe `schema_migrations` y no hay tablas públicas creadas; no se aplicó el esquema candidato en la rama principal.
+- Revisión de Render: el workspace consultado devuelve una lista vacía de servicios. No hay staging o producción verificable para ejecutar pruebas HTTP reales.
+- GitHub: `security/audit-hardening` continúa sin commits faltantes respecto de `main`, pero acumula 183 commits por delante. No se integró ni se modificó `main`.
+
+**Resultado:** las comprobaciones de sintaxis y unidad pasan, y se cerró una brecha de interfaz del flujo de rutas. El proyecto todavía no puede declararse terminado ni seguro para publicar: no se ha ejecutado una batería HTTP/E2E con la API viva, no hay servicio de staging, no se configuraron secretos/administrador inicial, no se validó ORS con una clave real ni se cargó una tarifa comercial definitiva. No habilitar producción, pagos ni dominio hasta completar esos puntos.
