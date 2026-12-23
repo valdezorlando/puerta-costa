@@ -15,7 +15,7 @@ async function load(){
  if(me.user.rol!=="chofer")throw new Error("Esta cuenta no tiene permisos de chofer");
  csrfToken=(await api("/auth/csrf")).csrfToken;
  $("login").hidden=true;$("panel").hidden=false;$("salir").hidden=false;
- const trips=await api("/chofer/me");window.assignedVehicle=trips.length?trips[0].auto:null;const root=$("salidas");root.replaceChildren();
+ const trips=await api("/chofer/me");window.assignedVehicle=trips.length?trips[0].auto:null;$("ubicacion").disabled=!window.assignedVehicle;const root=$("salidas");root.replaceChildren();
  if(!trips.length){root.textContent="Todavía no tenés salidas asignadas.";return;}
  for(const trip of trips){
   const card=document.createElement("article");
