@@ -842,8 +842,10 @@ app.get("/pagos/detalle", async (req, res, next) => {
       return res.status(410).json({ error: "El enlace de pago no es válido o venció" });
     }
     const result = await pool.query(
-      `SELECT p.importe, p.alias_destino AS alias, i.expira_en AS "expiraEn"
+      `SELECT p.importe, p.alias_destino AS alias, r.total AS total_reserva,
+        (r.total-p.importe) AS saldo, i.expira_en AS "expiraEn"
        FROM pagos_invitaciones i JOIN pagos p ON p.id=i.pago_id
+       JOIN reservas r ON r.id=p.reserva_id
        WHERE i.token_hash=$1 AND i.usado_en IS NULL AND i.expira_en>NOW()
          AND p.estado='pendiente_revision'`,
       [sha256(token)]
