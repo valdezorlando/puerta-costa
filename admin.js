@@ -137,18 +137,30 @@ async function loadPayments() {
 }
 
 async function loadReviews() {
-  const rows = await api("/admin/resenas?estado=pendiente");
+  const selectedState = $("filtro-resenas").value;
+  const suffix = selectedState ? "?estado=" + encodeURIComponent(selectedState) : "";
+  const rows = await api("/admin/resenas" + suffix);
   const root=$("resenas"); root.replaceChildren();
-  if (!rows.length) { root.textContent="No hay opiniones pendientes."; return; }
+  if (!rows.length) { root.textContent=selectedState ? "No hay opiniones en este estado." : "Todavía no hay opiniones."; return; }
   for (const review of rows) {
     const card=document.createElement("article");
     card.style.cssText="border:1px solid #e1e8e7;border-radius:9px;padding:14px;margin:10px 0";
-    const heading=document.createElement("h3"); heading.textContent="Reserva #"+review.reservaId+" · "+review.puntaje+"/5"; card.appendChild(heading);
+    const heading=document.createElement("h3"); heading.textContent="Reserva #"+review.reservaId+" · "+review.puntaje+"/5 · "+review.estado; card.appendChild(heading);
     const name=document.createElement("p"); name.textContent=review.nombrePublico || "Pasajero"; card.appendChild(name);
     const comment=document.createElement("p"); comment.textContent=review.comentario || "(Sin comentario)"; card.appendChild(comment);
-    const reason=document.createElement("input"); reason.placeholder="Motivo interno (obligatorio si rechazás)"; reason.maxLength=500; reason.style.width="min(100%,460px)"; card.appendChild(reason);
-    const publish=document.createElement("button"); publish.textContent="Aprobar y publicar"; publish.onclick=async()=>{try{await api("/admin/resenas/"+review.id+"/moderacion",{method:"PATCH",body:JSON.stringify({estado:"publicada"})});await loadReviews();status("Opinión publicada.","success");}catch(e){status(e.message,"error");}}; card.appendChild(publish);
-    const reject=document.createElement("button"); reject.textContent="Rechazar"; reject.className="secundario"; reject.onclick=async()=>{try{await api("/admin/resenas/"+review.id+"/moderacion",{method:"PATCH",body:JSON.stringify({estado:"rechazada",motivo:reason.value})});await loadReviews();status("Opinión rechazada con motivo interno.","success");}catch(e){status(e.message,"error");}}; card.appendChild(reject);
+    if (review.estado === "pendiente" || review.estado === "rechazada" || review.estado === "oculta") {
+      const reason=document.createElement("input"); reason.placeholder="Motivo interno (obligatorio si rechazás)"; reason.maxLength=500; reason.style.width="min(100%,460px)"; card.appendChild(reason);
+      const publish=document.createElement("button"); publish.textContent=review.estado === "pendiente" ? "Aprobar y publicar" : "Volver a publicar"; publish.onclick=async()=>{try{await api("/admin/resenas/"+review.id+"/moderacion",{method:"PATCH",body:JSON.stringify({estado:"publicada"})});await loadReviews();status("Opinión publicada.","success");}catch(e){status(e.message,"error");}}; card.appendChild(publish);
+      if (review.estado === "pendiente") {
+        const reject=document.createElement("button"); reject.textContent="Rechazar"; reject.className="secundario"; reject.onclick=async()=>{try{await api("/admin/resenas/"+review.id+"/moderacion",{method:"PATCH",body:JSON.stringify({estado:"rechazada",motivo:reason.value})});await loadReviews();status("Opinión rechazada con motivo interno.","success");}catch(e){status(e.message,"error");}}; card.appendChild(reject);
+      }
+    }
+    if (review.estado === "publicada") {
+      if (review.respuesta) { const previous=document.createElement("p"); previous.textContent="Respuesta publicada: "+review.respuesta; card.appendChild(previous); }
+      const reply=document.createElement("textarea"); reply.maxLength=1500; reply.rows=3; reply.style.width="min(100%,560px)"; reply.placeholder="Respuesta pública (máximo 1500 caracteres)"; reply.value=review.respuesta || ""; card.appendChild(reply);
+      const saveReply=document.createElement("button"); saveReply.textContent=review.respuesta ? "Actualizar respuesta" : "Publicar respuesta"; saveReply.onclick=async()=>{try{await api("/admin/resenas/"+review.id+"/respuesta",{method:"POST",body:JSON.stringify({respuesta:reply.value})});await loadReviews();status("Respuesta publicada.","success");}catch(e){status(e.message,"error");}}; card.appendChild(saveReply);
+      const hide=document.createElement("button"); hide.textContent="Ocultar opinión"; hide.className="secundario"; hide.onclick=async()=>{try{await api("/admin/resenas/"+review.id+"/moderacion",{method:"PATCH",body:JSON.stringify({estado:"oculta"})});await loadReviews();status("Opinión ocultada.","success");}catch(e){status(e.message,"error");}}; card.appendChild(hide);
+    }
     root.appendChild(card);
   }
 }
