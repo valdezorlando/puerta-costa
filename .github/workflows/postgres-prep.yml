@@ -59,6 +59,9 @@ jobs:
       - name: Generate consistent lockfile
         working-directory: backend
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Apply semver-compatible dependency security fixes
+        working-directory: backend
+        run: npm audit fix --package-lock-only --ignore-scripts --no-fund
       - name: Install from lockfile
         working-directory: backend
         run: npm ci --no-audit --no-fund
