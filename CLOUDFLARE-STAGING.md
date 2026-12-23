@@ -114,7 +114,9 @@ El Worker debe existir antes de poder administrar sus secretos desde el panel. P
    - `ADMIN_BOOTSTRAP_TOKEN`: token aleatorio fuerte y distinto.
 4. Agregar `PUBLIC_BASE_URL` como variable con la URL HTTPS exacta de `workers.dev`, sin barra final. Dejar `ALLOWED_ORIGINS` vacío para same-origin; el Worker autoriza ese origen automáticamente. Guardar y desplegar los cambios desde el panel.
 5. Mantener `ORS_API_KEY` sin configurar si aún no se tiene una clave; el cálculo de rutas permanecerá cerrado hasta configurarla como Secret. Mercado Pago continúa deshabilitado.
-6. Ejecutar el smoke test remoto y revisar CPU de login/bootstrap bajo el límite Free antes de considerar staging aprobado.
+6. Abrir `/bootstrap.html` por HTTPS y crear el primer administrador con el token de inicialización y una contraseña propia de al menos 12 caracteres.
+7. Cuando el administrador se haya creado correctamente, eliminar el Secret `ADMIN_BOOTSTRAP_TOKEN` desde Settings > Variables and Secrets; el bootstrap ya no debe quedar habilitado.
+8. Ejecutar el smoke test remoto y revisar CPU de login/bootstrap bajo el límite Free antes de considerar staging aprobado.
 
 No fusionar el PR ni modificar DNS, dominio, pagos o producción durante este proceso.
 
