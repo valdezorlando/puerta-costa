@@ -183,6 +183,13 @@ app.post("/auth/login", async (req, res, next) => {
 });
 
 app.get("/auth/me", requireAuth, (req, res) => res.json({ user: req.auth.user }));
+app.get("/auth/csrf", requireAuth, async (req, res, next) => {
+  try {
+    const csrf = crypto.randomBytes(32).toString("base64url");
+    await pool.query("UPDATE sesiones SET csrf_hash=$1 WHERE id=$2", [sha256(csrf), req.auth.session_id]);
+    res.json({ csrfToken: csrf });
+  } catch (error) { next(error); }
+});
 app.post("/auth/logout", requireAuth, requireCsrf, async (req, res, next) => {
   try {
     await pool.query("DELETE FROM sesiones WHERE id = $1", [req.auth.session_id]);
@@ -528,7 +535,7 @@ app.post("/admin/reservas/:id/invitacion-resena", requireAuth, requireRole("admi
       );
       return reservation.rows[0].id;
     });
-    res.status(201).json({ reservaId: result, invitacion: baseUrl.replace(/\/$/, "") + "/opinar?token=" + encodeURIComponent(token) });
+    res.status(201).json({ reservaId: result, invitacion: baseUrl.replace(/\/$/, "") + "/opinar.html?token=" + encodeURIComponent(token) });
   } catch (error) { next(error); }
 });
 
