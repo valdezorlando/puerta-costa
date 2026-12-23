@@ -72,7 +72,9 @@ test("el limitador cubre los intentos Basic Auth antes del desafío del staging"
 test("el staging permite sólo la portada pública de demostración sin Basic Auth", () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "server-postgres.js"), "utf8");
   assert.match(source, /function isPublicStagingPreviewRequest/);
-  for (const publicPath of ["/", "/index.html", "/app.js", "/estilo.css", "/favicon.png", "/privacidad.html"]) {\n    assert.ok(source.includes(`"${publicPath}"`), "ruta pública ausente: " + publicPath);\n  }
+  for (const publicPath of ["/", "/index.html", "/app.js", "/estilo.css", "/favicon.png", "/privacidad.html"]) {
+    assert.ok(source.includes(`"${publicPath}"`), "ruta pública ausente: " + publicPath);
+  }
   assert.match(source, /req\.path === "\/disponibilidad"/);
   assert.match(source, /isPublicStagingPreviewRequest\(req\)/);
 });
