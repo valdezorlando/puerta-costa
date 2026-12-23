@@ -64,3 +64,15 @@ test("new invitation clients keep bearer tokens out of request URLs", () => {
   assert.doesNotMatch(payment, /fetch\("\/pagos\/detalle\?token=/);
   assert.doesNotMatch(route, /fetch\("\/recorridos\/consentimiento\?token=/);
 });
+
+
+test("homepage displays only reviews approved by the administration", () => {
+  const homepage = fs.readFileSync(path.join(repositoryRoot, "index.html"), "utf8");
+  const app = fs.readFileSync(path.join(repositoryRoot, "app.js"), "utf8");
+  assert.match(homepage, /id="tarjetas-resenas"/);
+  assert.doesNotMatch(homepage, /María Gómez|Juan Pérez|Lucía Ramírez/);
+  assert.doesNotMatch(homepage, /Nos pasaron a buscar puntual|Viajé con mi perro|Repito seguro/);
+  assert.match(app, /fetch\("\/resenas"/);
+  assert.match(app, /review\.respuesta/);
+  assert.match(app, /textContent\s*=\s*review\.comentario/);
+});
