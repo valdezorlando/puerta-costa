@@ -20,7 +20,6 @@ if (!env.ASSETS || typeof env.ASSETS.fetch !== "function") {
 }
 
 process.env.PC_WORKERS_RUNTIME = "1";
-process.env.DATABASE_URL = env.HYPERDRIVE.connectionString;
 process.env.NODE_ENV = "production";
 process.env.APP_STAGE = "staging";
 process.env.TRUST_PROXY = "true";
@@ -41,7 +40,8 @@ app.listen(PORT);
 
 export default {
   fetch(request) {
-    return withRequestClient(env.HYPERDRIVE.connectionString, () =>
+    const connectionString = env.HYPERDRIVE.connectionString;
+    return withRequestClient(connectionString, () =>
       handleAsNodeRequest(PORT, request)
     );
   }
