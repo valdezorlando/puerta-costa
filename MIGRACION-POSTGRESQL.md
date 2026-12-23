@@ -65,3 +65,10 @@ Verificación: las cinco migraciones aparecen en `schema_migrations`, existen la
 ## Migraciones 008 — integridad de ida y vuelta (23/12/2026)
 
 La migración `008_round_trip_conflict_integrity` reemplaza el trigger de conflictos para validar por separado el vehículo/fecha del tramo de ida y el vehículo/fecha del tramo de vuelta. Mantiene la compatibilidad de destinos múltiples y bloquea exclusividad o butacas solapadas dentro del mismo tramo. Aplicada sólo en Neon `migration-test`; prueba: dos reservas con butacas distintas en ambos tramos se aceptaron y una tercera que repetía butaca en el vehículo de vuelta fue rechazada. Las filas de prueba se eliminaron.
+
+
+## Migraciones 009 y 010 — transferencias y comprobantes privados (23/12/2026)
+
+- `009_transfer_receipts`: invitaciones de pago con token hash de 48 horas y tabla `comprobantes` con archivo BYTEA privado (PDF, PNG o JPEG, máximo 5 MiB), hash SHA-256 y metadatos.
+- `010_payment_audit`: bitácora de solicitud, recepción, aprobación y rechazo de transferencias.
+- Ambas aplicadas sólo en Neon `migration-test`. Prueba de almacenamiento: inserté un archivo PDF ficticio en la tabla, leí sus metadatos/tamaño y eliminé los registros de prueba. Verificación final: migraciones 001–010, cero reservas, cero pagos y cero comprobantes de prueba.
