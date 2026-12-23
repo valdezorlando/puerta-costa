@@ -131,3 +131,8 @@ La migración 009/010 fue aplicada en `migration-test`. Prueba de tabla y archiv
 ## Datos de extras y precio orientativo
 
 La migración 011 agrega `reservas.extras`; el formulario envía los cuatro extras y el panel admin los muestra. El total del navegador se ignora y se presenta sólo como orientativo. Administración debe cargar el precio definitivo en el servidor antes de solicitar la seña.
+
+
+## Aprobación humana pendiente: proveedor de rutas
+
+No se ha integrado ningún motor de rutas ni se han enviado coordenadas a terceros. La alternativa investigada es OpenRouteService Standard gratuito, sujeto a límites, atribución y licencia CC-BY-SA 4.0. Antes de usarlo se requiere autorización expresa para transmitir sólo coordenadas de origen/destino y definir el umbral de minutos que dispara el aviso de recorrido extendido. Hasta entonces, no se calcula ni promete tiempo extra; las asignaciones siguen siendo manuales.
