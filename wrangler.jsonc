@@ -3,7 +3,9 @@
   "name": "puerta-costa-staging",
   "main": "./worker.mjs",
   "compatibility_date": "2026-12-23",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "workers_dev": true,
   "preview_urls": false,
   "hyperdrive": [
@@ -21,6 +23,7 @@
     "NODE_ENV": "production",
     "APP_STAGE": "staging",
     "TRUST_PROXY": "true",
-    "DETOUR_CONSENT_THRESHOLD_MINUTES": "15"
+    "DETOUR_CONSENT_THRESHOLD_MINUTES": "15",
+    "STAGING_BASIC_USER": "pc-staging"
   }
 }
