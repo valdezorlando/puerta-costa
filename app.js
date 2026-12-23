@@ -127,7 +127,12 @@ function actualizarDisponibilidad() {
     }
     fetch("/disponibilidad?destino=" + encodeURIComponent(destino) + "&fechaIda=" + encodeURIComponent(fecha))
         .then(function(res) { return res.json(); })
-        .then(function(data) { aplicarDisponibilidad(data.butacasOcupadas || [], !!data.exclusivoOcupado); })
+        .then(function(data) {
+            aplicarDisponibilidad(data.butacasOcupadas || [], !!data.exclusivoOcupado);
+            if (data.requiereRevision) {
+                avisoDisponibilidad.textContent = data.mensaje || "Las butacas elegidas son preferencias; la disponibilidad se confirma al revisar tu solicitud.";
+            }
+        })
         .catch(function(err) { console.error("No se pudo consultar disponibilidad:", err); });
 }
 
