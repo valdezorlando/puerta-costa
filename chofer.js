@@ -24,7 +24,7 @@ async function load(){
   for(const booking of trip.reservas||[]){
    const p=document.createElement("p");p.textContent="#"+booking.id+" · "+(booking.nombrePasajero||"Pasajero")+" · "+(booking.destino||"")+" · "+(booking.direccionDestino||"")+" · "+(booking.estadoRecogida||"pendiente");card.appendChild(p);
    if(booking.estadoRecogida!=="recogido"){
-    const pickup=document.createElement("button");pickup.textContent="Marcar pasajero recogido";pickup.onclick=async()=>{try{await api("/chofer/reservas/"+booking.id+"/recoger",{method:"POST",body:"{}"});await load();}catch(e){$("estado").textContent=e.message;}};card.appendChild(pickup);
+    const pickup=document.createElement("button");pickup.textContent="Marcar pasajero recogido";pickup.onclick=async()=>{try{await api("/chofer/reservas/"+booking.id+"/recoger",{method:"POST",body:JSON.stringify({viajeId:trip.viaje_id})});await load();}catch(e){$("estado").textContent=e.message;}};card.appendChild(pickup);
    }
   }
   if(trip.viaje_id){
