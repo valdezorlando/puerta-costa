@@ -101,6 +101,11 @@ jobs:
           echo "::add-mask::$BOOTSTRAP_TOKEN"
           echo "::add-mask::$BOOTSTRAP_PASSWORD"
           cat > ../.dev.vars <<EOF
+          NODE_ENV=production
+          APP_STAGE=staging
+          TRUST_PROXY=true
+          PC_WORKERS_RUNTIME=1
+          STAGING_BASIC_USER=pc-staging
           STAGING_BASIC_PASSWORD=$BASIC_PASSWORD
           ADMIN_BOOTSTRAP_TOKEN=$BOOTSTRAP_TOKEN
           PUBLIC_BASE_URL=https://puerta-costa.test
