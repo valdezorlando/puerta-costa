@@ -1,0 +1,66 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { createRateLimiter } = require("../rate-limit");
+
+function request(limiter, { ip = "192.0.2.10", path = "/reservas" } = {}) {
+  const headers = {};
+  let statusCode = 200;
+  let body;
+  let passed = false;
+  const response = {
+    setHeader(name, value) { headers[name.toLowerCase()] = String(value); },
+    status(value) { statusCode = value; return this; },
+    json(value) { body = value; return this; }
+  };
+  limiter({ ip, path }, response, () => { passed = true; });
+  return { headers, statusCode, body, passed };
+}
+
+test("el límite de autenticación se comparte entre rutas /auth", () => {
+  const limiter = createRateLimiter({ authLimit: 1, generalLimit: 5 });
+  assert.equal(request(limiter, { path: "/auth/login" }).passed, true);
+  const blocked = request(limiter, { path: "/auth/session" });
+  assert.equal(blocked.statusCode, 429);
+  assert.equal(blocked.passed, false);
+  assert.equal(blocked.headers["retry-after"], "60");
+});
+
+test("las rutas generales mantienen contadores separados por IP y ruta", () => {
+  const limiter = createRateLimiter({ generalLimit: 1 });
+  assert.equal(request(limiter, { path: "/reservas" }).passed, true);
+  assert.equal(request(limiter, { path: "/reservas" }).statusCode, 429);
+  assert.equal(request(limiter, { path: "/disponibilidad" }).passed, true);
+  assert.equal(request(limiter, { ip: "192.0.2.11", path: "/reservas" }).passed, true);
+});
+
+test("los contadores se reinician al vencer la ventana", () => {
+  let currentTime = 1_000;
+  const limiter = createRateLimiter({
+    generalLimit: 1,
+    windowMs: 60_000,
+    now: () => currentTime
+  });
+  assert.equal(request(limiter).passed, true);
+  assert.equal(request(limiter).statusCode, 429);
+  currentTime += 60_000;
+  assert.equal(request(limiter).passed, true);
+});
+
+test("el almacenamiento queda acotado y expulsa la entrada menos reciente", () => {
+  const limiter = createRateLimiter({ generalLimit: 100, maxEntries: 2 });
+  request(limiter, { ip: "192.0.2.1", path: "/reservas" });
+  request(limiter, { ip: "192.0.2.2", path: "/reservas" });
+  request(limiter, { ip: "192.0.2.1", path: "/reservas" }); // refresca la entrada 1
+  request(limiter, { ip: "192.0.2.3", path: "/reservas" }); // expulsa la entrada 2
+  assert.equal(limiter.storeSize, 2);
+  assert.equal(request(limiter, { ip: "192.0.2.2", path: "/reservas" }).passed, true);
+  assert.equal(limiter.storeSize, 2);
+});
+
+test("rechaza configuración inválida", () => {
+  assert.throws(() => createRateLimiter({ maxEntries: 0 }), /maxEntries/);
+  assert.throws(() => createRateLimiter({ authLimit: -1 }), /authLimit/);
+  assert.throws(() => createRateLimiter({ now: 42 }), /now/);
+});
