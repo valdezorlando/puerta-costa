@@ -115,3 +115,16 @@ $("form-salida").addEventListener("submit",async(event)=>{
   $("form-salida").reset();await loadFleet();status("Salida y paradas guardadas. Todavía falta asignar pasajeros y confirmar cada reserva.","success");
  }catch(error){status(error.message,"error");}
 });
+
+$("form-chofer").addEventListener("submit",async(event)=>{
+ event.preventDefault();
+ try{
+  const result=await api("/admin/choferes",{method:"POST",body:JSON.stringify({
+   username:$("usuario-chofer").value,
+   password:$("clave-chofer").value,
+   auto:Number($("auto-chofer").value)
+  })});
+  $("form-chofer").reset();
+  status("Cuenta de chofer creada y asignada al Auto "+result.auto+". Entregá la contraseña inicial por un canal privado y pedile cambiarla en el primer acceso cuando esa función esté habilitada.","success");
+ }catch(error){status(error.message,"error");}
+});
