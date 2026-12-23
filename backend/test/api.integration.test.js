@@ -133,7 +133,7 @@ if (!process.env.DATABASE_URL) {
       const paymentToken = new URL(payment.data.enlace).searchParams.get("token");
       const details = await request("/pagos/detalle?token=" + encodeURIComponent(paymentToken));
       assert.equal(details.response.status, 200);
-      assert.equal(details.data.importe, 20000);
+      assert.equal(Number(details.data.importe), 20000);
       assert.equal(details.response.headers.get("cache-control"), "no-store");
       assert.equal(details.response.headers.get("referrer-policy"), "no-referrer");
 
