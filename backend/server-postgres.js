@@ -24,6 +24,10 @@ app.use((req, res, next) => {
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("Permissions-Policy", "geolocation=(self)");
+  if (["/pagar.html", "/opinar.html", "/recorrido.html"].includes(req.path)) {
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("Referrer-Policy", "no-referrer");
+  }
   if (process.env.NODE_ENV === "production") {
     res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   }
@@ -595,6 +599,7 @@ app.get("/recorridos/consentimiento", async (req, res, next) => {
     if (!result.rowCount) return res.status(410).json({ error: "El enlace venció o ya fue utilizado" });
     const row = result.rows[0];
     res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Referrer-Policy", "no-referrer");
     res.json({
       estado: row.estado,
       destino: row.destino,
