@@ -961,7 +961,7 @@ app.post("/admin/pagos/:id/revision", requireAuth, requireRole("admin"), require
       if (!receipt.rowCount) { const error = new Error("No se encontró el archivo del comprobante"); error.status = 409; throw error; }
       if (payment.rows[0].estado !== "pendiente_revision") { const error = new Error("Este pago ya fue revisado"); error.status = 409; throw error; }
       const updated = await client.query(
-        "UPDATE pagos SET estado=$1, revisado_por=$2, revisado_en=NOW(), motivo_revision=$3 WHERE id=$4 RETURNING id, reserva_id AS \\"reservaId\\", estado",
+        "UPDATE pagos SET estado=$1, revisado_por=$2, revisado_en=NOW(), motivo_revision=$3 WHERE id=$4 RETURNING id, reserva_id, estado",
         [estado, req.auth.user.id, estado === "rechazado" ? motivo.trim() : null, req.params.id]
       );
       await client.query(
