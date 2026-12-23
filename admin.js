@@ -184,6 +184,7 @@ async function loadFleet() {
 $("form-login").addEventListener("submit",async(event)=>{event.preventDefault();$("login-msg").textContent="Ingresando…";try{const result=await api("/auth/login",{method:"POST",body:JSON.stringify({username:$("usuario").value,password:$("clave").value})});csrfToken=result.csrfToken;await loadPanel();$("clave").value="";}catch(e){$("login-msg").textContent=e.message;}});
 $("salir").addEventListener("click",async()=>{try{await api("/auth/logout",{method:"POST",body:"{}"});}catch(_){}csrfToken=null;window.location.reload();});
 loadPanel().catch((error)=>{if(!String(error.message).includes("Iniciá sesión"))status(error.message,"error");});
+$("filtro-resenas").addEventListener("change",()=>loadReviews().catch(error=>status(error.message,"error")));
 
 $("form-salida").addEventListener("submit",async(event)=>{
  event.preventDefault();
