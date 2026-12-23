@@ -93,8 +93,8 @@ jobs:
       - name: Verify backend was bundled into Worker
         run: |
           test -s /tmp/puerta-costa-worker-build/worker.js
-          grep -q "Hyperdrive no proporcionó" /tmp/puerta-costa-worker-build/worker.js
-          grep -q "Puerta Costa staging" /tmp/puerta-costa-worker-build/worker.js
+          test "$(wc -c < /tmp/puerta-costa-worker-build/worker.js)" -gt 1000000
+          grep -q "/admin/resenas" /tmp/puerta-costa-worker-build/worker.js
           wc -c /tmp/puerta-costa-worker-build/worker.js
           find /tmp/puerta-costa-worker-build -maxdepth 3 -type f -printf '%P %s bytes\n' | sort
       - name: Runtime smoke test in local Workers simulator
