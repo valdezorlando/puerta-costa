@@ -477,6 +477,172 @@ app.post("/chofer/ubicacion", requireAuth, requireRole("chofer"), requireCsrf, a
   } catch (error) { next(error); }
 });
 
+
+function cleanPublicReviewText(value) {
+  return String(value || "")
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[dato privado]")
+    .replace(/(?:\+?\d[\d ()-]{7,}\d)/g, "[dato privado]")
+    .slice(0, 2000);
+}
+
+app.get("/resenas", async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT puntaje, comentario, nombre_publico AS "nombrePublico",
+        respuesta, creada_en AS "creadaEn"
+       FROM resenas WHERE estado='publicada' ORDER BY creada_en DESC LIMIT 100`
+    );
+    res.json(result.rows.map((review) => ({
+      ...review,
+      comentario: cleanPublicReviewText(review.comentario),
+      respuesta: cleanPublicReviewText(review.respuesta)
+    })));
+  } catch (error) { next(error); }
+});
+
+app.post("/admin/reservas/:id/invitacion-resena", requireAuth, requireRole("admin"), requireCsrf, async (req, res, next) => {
+  try {
+    const baseUrl = process.env.PUBLIC_BASE_URL;
+    if (!baseUrl || !/^https:\/\//i.test(baseUrl)) {
+      return res.status(503).json({ error: "Falta configurar PUBLIC_BASE_URL para generar invitaciones seguras" });
+    }
+    const token = crypto.randomBytes(32).toString("base64url");
+    const result = await withTransaction(async (client) => {
+      const reservation = await client.query(
+        "SELECT id, estado_reserva FROM reservas WHERE id=$1 FOR UPDATE",
+        [req.params.id]
+      );
+      if (!reservation.rowCount || reservation.rows[0].estado_reserva !== "finalizada") {
+        const error = new Error("La invitación sólo se genera para un viaje finalizado"); error.status = 409; throw error;
+      }
+      const exists = await client.query("SELECT usado_en FROM resena_invitaciones WHERE reserva_id=$1", [req.params.id]);
+      if (exists.rowCount) {
+        const error = new Error("Esta reserva ya tiene una invitación emitida"); error.status = 409; throw error;
+      }
+      await client.query(
+        "INSERT INTO resena_invitaciones (reserva_id, token_hash, expira_en) VALUES ($1,$2,NOW()+INTERVAL '30 days')",
+        [req.params.id, sha256(token)]
+      );
+      return reservation.rows[0].id;
+    });
+    res.status(201).json({ reservaId: result, invitacion: baseUrl.replace(/\/$/, "") + "/opinar?token=" + encodeURIComponent(token) });
+  } catch (error) { next(error); }
+});
+
+app.post("/resenas", async (req, res, next) => {
+  try {
+    const { token, puntaje, comentario, nombrePublico } = req.body || {};
+    if (typeof token !== "string" || token.length < 32 || token.length > 128 ||
+        !Number.isInteger(Number(puntaje)) || Number(puntaje) < 1 || Number(puntaje) > 5 ||
+        (comentario != null && (typeof comentario !== "string" || comentario.length > 2000)) ||
+        (nombrePublico != null && (typeof nombrePublico !== "string" || nombrePublico.length > 80))) {
+      return res.status(400).json({ error: "Datos de reseña inválidos" });
+    }
+    const created = await withTransaction(async (client) => {
+      const invitation = await client.query(
+        `SELECT i.id, i.reserva_id, i.usado_en, i.expira_en, r.estado_reserva
+         FROM resena_invitaciones i JOIN reservas r ON r.id=i.reserva_id
+         WHERE i.token_hash=$1 FOR UPDATE OF i`,
+        [sha256(token)]
+      );
+      if (!invitation.rowCount || invitation.rows[0].usado_en ||
+          new Date(invitation.rows[0].expira_en) <= new Date() ||
+          invitation.rows[0].estado_reserva !== "finalizada") {
+        const error = new Error("La invitación no es válida, venció o ya fue utilizada"); error.status = 410; throw error;
+      }
+      const reservationId = invitation.rows[0].reserva_id;
+      const review = await client.query(
+        `INSERT INTO resenas (reserva_id, puntaje, comentario, nombre_publico)
+         VALUES ($1,$2,$3,$4) RETURNING id, puntaje, estado`,
+        [reservationId, Number(puntaje), comentario ? comentario.trim() : null,
+          nombrePublico ? nombrePublico.trim() : null]
+      );
+      await client.query("UPDATE resena_invitaciones SET usado_en=NOW() WHERE id=$1", [invitation.rows[0].id]);
+      await client.query(
+        "INSERT INTO resenas_eventos (resena_id, accion, detalle) VALUES ($1,'creada',$2::jsonb)",
+        [review.rows[0].id, JSON.stringify({ origen: "invitacion", reservaId: String(reservationId) })]
+      );
+      return review.rows[0];
+    });
+    res.status(201).json({ mensaje: "Opinión recibida. Será revisada antes de publicarse.", resena: created });
+  } catch (error) {
+    if (error.code === "23505") return res.status(409).json({ error: "Esta reserva ya tiene una reseña" });
+    next(error);
+  }
+});
+
+app.get("/admin/resenas", requireAuth, requireRole("admin"), async (req, res, next) => {
+  try {
+    const states = ["pendiente", "publicada", "rechazada", "oculta"];
+    const state = req.query.estado;
+    if (state && !states.includes(state)) return res.status(400).json({ error: "Estado de reseña inválido" });
+    const result = await pool.query(
+      `SELECT r.id, r.reserva_id AS "reservaId", r.puntaje, r.comentario,
+        r.nombre_publico AS "nombrePublico", r.estado, r.respuesta,
+        r.motivo_interno AS "motivoInterno", r.creada_en AS "creadaEn",
+        e.accion AS "ultimaAccion", e.creado_en AS "fechaUltimaAccion"
+       FROM resenas r LEFT JOIN LATERAL (
+         SELECT accion, creado_en FROM resenas_eventos WHERE resena_id=r.id ORDER BY creado_en DESC LIMIT 1
+       ) e ON TRUE
+       WHERE ($1::text IS NULL OR r.estado=$1)
+       ORDER BY r.creada_en DESC LIMIT 300`,
+      [state || null]
+    );
+    res.json(result.rows);
+  } catch (error) { next(error); }
+});
+
+app.patch("/admin/resenas/:id/moderacion", requireAuth, requireRole("admin"), requireCsrf, async (req, res, next) => {
+  try {
+    const { estado, motivo } = req.body || {};
+    if (!["publicada", "rechazada", "oculta"].includes(estado)) {
+      return res.status(400).json({ error: "Acción de moderación inválida" });
+    }
+    if (estado === "rechazada" && (typeof motivo !== "string" || !motivo.trim() || motivo.length > 500)) {
+      return res.status(400).json({ error: "Para rechazar, indicá un motivo interno" });
+    }
+    const action = estado === "publicada" ? "aprobada" : estado === "rechazada" ? "rechazada" : "ocultada";
+    const result = await withTransaction(async (client) => {
+      const updated = await client.query(
+        `UPDATE resenas SET estado=$1, motivo_interno=$2, moderada_por=$3,
+          moderada_en=NOW(), actualizada_en=NOW()
+         WHERE id=$4 RETURNING id, estado`,
+        [estado, estado === "rechazada" ? motivo.trim() : null, req.auth.user.id, req.params.id]
+      );
+      if (!updated.rowCount) { const error = new Error("Reseña no encontrada"); error.status = 404; throw error; }
+      await client.query(
+        "INSERT INTO resenas_eventos (resena_id, actor_usuario_id, accion, detalle) VALUES ($1,$2,$3,$4::jsonb)",
+        [req.params.id, req.auth.user.id, action, JSON.stringify({ motivo: estado === "rechazada" ? motivo.trim() : null })]
+      );
+      return updated.rows[0];
+    });
+    res.json(result);
+  } catch (error) { next(error); }
+});
+
+app.post("/admin/resenas/:id/respuesta", requireAuth, requireRole("admin"), requireCsrf, async (req, res, next) => {
+  try {
+    const { respuesta } = req.body || {};
+    if (typeof respuesta !== "string" || !respuesta.trim() || respuesta.length > 1500) {
+      return res.status(400).json({ error: "La respuesta es obligatoria y no puede superar 1500 caracteres" });
+    }
+    const result = await withTransaction(async (client) => {
+      const updated = await client.query(
+        `UPDATE resenas SET respuesta=$1, respondida_por=$2, respondida_en=NOW(),
+          actualizada_en=NOW() WHERE id=$3 AND estado='publicada' RETURNING id, respuesta`,
+        [respuesta.trim(), req.auth.user.id, req.params.id]
+      );
+      if (!updated.rowCount) { const error = new Error("Sólo se puede responder una reseña publicada"); error.status = 409; throw error; }
+      await client.query(
+        "INSERT INTO resenas_eventos (resena_id, actor_usuario_id, accion, detalle) VALUES ($1,$2,'respuesta_publicada',$3::jsonb)",
+        [req.params.id, req.auth.user.id, JSON.stringify({ respuesta: respuesta.trim() })]
+      );
+      return updated.rows[0];
+    });
+    res.json(result);
+  } catch (error) { next(error); }
+});
+
 // Los pagos quedan cerrados hasta completar la carga segura de comprobantes y la revisión humana.
 app.post("/crear-pago", (req, res) => res.status(503).json({
   error: "Mercado Pago está deshabilitado. El pago por transferencia se habilitará cuando esté listo el circuito seguro de comprobantes y aprobación."
