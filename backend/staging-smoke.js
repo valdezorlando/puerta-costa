@@ -1,0 +1,145 @@
+"use strict";
+
+const fs = require("node:fs");
+const path = require("node:path");
+const { pool } = require("./db");
+const { buildPoolOptions } = require("./db-config");
+const { createRoutingClient } = require("./routing");
+
+const REQUIRED_TABLES = [
+  "reservas",
+  "viajes",
+  "viaje_paradas",
+  "ubicaciones",
+  "usuarios",
+  "sesiones",
+  "asignaciones_chofer",
+  "pagos",
+  "pagos_eventos",
+  "pagos_invitaciones",
+  "comprobantes",
+  "resenas",
+  "resenas_eventos",
+  "resena_invitaciones"
+];
+
+const TEST_ROUTE = [
+  [-58.3816, -34.6037], // Plaza de Mayo, Buenos Aires
+  [-58.3925, -34.6095]  // Congreso, Buenos Aires
+];
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+function validateEnvironment(env = process.env) {
+  assert(env.APP_STAGE === "staging", "APP_STAGE debe ser staging");
+  assert(env.NODE_ENV === "production", "NODE_ENV debe ser production para validar TLS y cookies seguras");
+  assert(env.DATABASE_URL, "Falta DATABASE_URL");
+  assert(env.PGSSL !== "disable", "PGSSL=disable no está permitido en staging");
+  assert(env.STAGING_BASIC_USER, "Falta STAGING_BASIC_USER");
+  assert(
+    typeof env.STAGING_BASIC_PASSWORD === "string" && env.STAGING_BASIC_PASSWORD.length >= 24,
+    "STAGING_BASIC_PASSWORD debe tener al menos 24 caracteres"
+  );
+  assert(env.TRUST_PROXY === "true", "TRUST_PROXY debe ser true en Render");
+  assert(typeof env.PUBLIC_BASE_URL === "string" && env.PUBLIC_BASE_URL.startsWith("https://"),
+    "PUBLIC_BASE_URL debe usar HTTPS");
+  const publicOrigin = new URL(env.PUBLIC_BASE_URL).origin;
+  const allowedOrigins = (env.ALLOWED_ORIGINS || "").split(",").map((value) => value.trim());
+  assert(allowedOrigins.includes(publicOrigin), "ALLOWED_ORIGINS debe incluir el origen HTTPS exacto del staging");
+  const threshold = Number(env.DETOUR_CONSENT_THRESHOLD_MINUTES);
+  assert(Number.isInteger(threshold) && threshold >= 1 && threshold <= 240,
+    "DETOUR_CONSENT_THRESHOLD_MINUTES debe ser un entero entre 1 y 240");
+
+  const poolOptions = buildPoolOptions(env);
+  assert(poolOptions.ssl && poolOptions.ssl.rejectUnauthorized === true,
+    "La conexión PostgreSQL debe validar el certificado TLS");
+}
+
+async function main() {
+  const results = [];
+  let client;
+  try {
+    validateEnvironment();
+    results.push({ check: "environment", status: "PASS" });
+
+    client = await pool.connect();
+    const connection = await client.query(`
+      SELECT current_database() AS database_name,
+             current_setting('server_version') AS server_version,
+             (SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()) AS tls_enabled
+    `);
+    const details = connection.rows[0];
+    assert(details.tls_enabled === true, "La conexión de la aplicación a PostgreSQL no está cifrada con TLS");
+    assert(details.database_name === "puerta_costa", "DATABASE_URL no apunta a la base de staging esperada");
+    results.push({
+      check: "postgres-tls",
+      status: "PASS",
+      database: details.database_name,
+      serverVersion: details.server_version,
+      tls: true
+    });
+
+    const migrationDirectory = path.join(__dirname, "migrations");
+    const expectedMigrations = fs.readdirSync(migrationDirectory)
+      .filter((name) => /^\\d+_.*\\.sql$/.test(name))
+      .map((name) => name.replace(/\\.sql$/, ""))
+      .sort();
+    const appliedResult = await client.query(
+      "SELECT version FROM schema_migrations ORDER BY version"
+    );
+    const appliedMigrations = new Set(appliedResult.rows.map((row) => row.version));
+    const missingMigrations = expectedMigrations.filter((version) => !appliedMigrations.has(version));
+    assert(missingMigrations.length === 0,
+      "Faltan migraciones aplicadas: " + missingMigrations.join(", "));
+    results.push({
+      check: "migrations",
+      status: "PASS",
+      applied: appliedResult.rowCount,
+      expected: expectedMigrations.length
+    });
+
+    const tableResult = await client.query(
+      "SELECT name, to_regclass('public.' || name) IS NOT NULL AS present FROM unnest($1::text[]) AS name",
+      [REQUIRED_TABLES]
+    );
+    const missingTables = tableResult.rows.filter((row) => !row.present).map((row) => row.name);
+    assert(missingTables.length === 0, "Faltan tablas: " + missingTables.join(", "));
+    results.push({ check: "schema", status: "PASS", requiredTables: REQUIRED_TABLES.length });
+
+    client.release();
+    client = null;
+
+    if (process.env.ORS_API_KEY) {
+      const routing = createRoutingClient();
+      const route = await routing.route(TEST_ROUTE);
+      assert(Number.isFinite(route.durationSeconds) && route.durationSeconds > 0,
+        "ORS devolvió una duración inválida");
+      assert(Number.isFinite(route.distanceMeters) && route.distanceMeters > 0,
+        "ORS devolvió una distancia inválida");
+      results.push({
+        check: "openrouteservice",
+        status: "PASS",
+        test: "public-landmark-route",
+        durationSeconds: Math.round(route.durationSeconds),
+        distanceMeters: Math.round(route.distanceMeters)
+      });
+    } else {
+      const required = process.env.STAGING_REQUIRE_ORS === "true";
+      results.push({ check: "openrouteservice", status: required ? "FAIL" : "SKIP", reason: "ORS_API_KEY no configurada" });
+      assert(!required, "STAGING_REQUIRE_ORS=true pero falta ORS_API_KEY");
+    }
+
+    console.log(JSON.stringify({ stagingSmoke: "PASS", checks: results }));
+  } catch (error) {
+    results.push({ check: "staging-smoke", status: "FAIL", error: error.message });
+    console.error(JSON.stringify({ stagingSmoke: "FAIL", checks: results }));
+    process.exitCode = 1;
+  } finally {
+    if (client) client.release();
+    await pool.end();
+  }
+}
+
+main();
