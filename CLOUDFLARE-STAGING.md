@@ -100,14 +100,15 @@ El Worker no debe exponerse públicamente hasta que Basic Auth esté configurado
 
 El workflow ejecuta pruebas unitarias de aislamiento de conexiones y un `wrangler deploy --dry-run` para compilar el bundle sin desplegarlo. Esto no reemplaza el smoke test remoto contra Hyperdrive ni las pruebas reales de login, scrypt, reservas, pagos manuales, reseñas, assets y restauración.
 
-### Despliegue automatizado de staging
 
-Se agregó `.github/workflows/deploy-staging.yml`. Sólo despliega `puerta-costa-staging`, sólo desde la rama `cloudflare/zero-cost-staging` y exige marcar la confirmación manual `confirm_staging`.
+### Despliegue manual controlado de staging
 
-Antes de ejecutarlo:
-- En GitHub > Settings > Secrets and variables > Actions, crear el secret `CLOUDFLARE_API_TOKEN`. El token debe limitarse a la cuenta de Puerta Costa con permiso de edición de Workers Scripts y lectura de Account Settings. No usar un Global API Key.
-- En Cloudflare > Workers > puerta-costa-staging > Settings > Variables and Secrets, configurar `STAGING_BASIC_PASSWORD` y `ADMIN_BOOTSTRAP_TOKEN` como secretos antes de abrir la URL.
-- Después del primer despliegue, copiar la URL HTTPS `workers.dev` y guardarla como variable `PUBLIC_BASE_URL` (sin barra final). `ALLOWED_ORIGINS` sólo es necesario para orígenes externos adicionales.
-- El workflow corre auditoría, sintaxis, pruebas y luego despliega; nunca apunta a producción ni modifica DNS.
+La compilación automatizada ya se ejecuta en GitHub, pero el despliegue remoto requiere autenticar Wrangler con la cuenta Cloudflare del propietario. No se guarda ningún token en el repositorio ni en el chat.
 
-No poner el token de Cloudflare ni los secretos de la aplicación en el repositorio o en el chat.
+1. Antes del primer acceso, crear en Cloudflare los secretos `STAGING_BASIC_PASSWORD` (mínimo 24 caracteres) y `ADMIN_BOOTSTRAP_TOKEN` (aleatorio y fuerte).
+2. En la PC autorizada, desde la carpeta `backend`, ejecutar `npx --yes wrangler@4.177.0 login` y completar la autorización en Cloudflare.
+3. Ejecutar `npx --yes wrangler@4.177.0 deploy --config ../wrangler.jsonc`. El archivo apunta únicamente a `puerta-costa-staging`.
+4. Copiar la URL HTTPS `workers.dev` que entregue Wrangler y configurarla como `PUBLIC_BASE_URL` (sin barra final). Añadir `ALLOWED_ORIGINS` sólo si habrá otros orígenes.
+5. Ejecutar el smoke test remoto antes de habilitar el acceso de pasajeros.
+
+No fusionar el PR ni modificar DNS, dominio, pagos o producción durante este proceso.
