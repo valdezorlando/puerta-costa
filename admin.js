@@ -69,8 +69,8 @@ async function loadReservations() {
       detour.textContent="Recorrido: "+item.desvioEstado+(item.recorridoExtendidoMinutos!=null?" · +"+item.recorridoExtendidoMinutos+" min":"");
       actionCell.appendChild(detour);
     }
-    if(item.desvioEstado==="rechazado"||item.desvioEstado==="alternativa_ofrecida") addAlternativeControl(actionCell,item);
-    if(item.desvioEstado==="pendiente") {const wait=document.createElement("p");wait.textContent="Esperando aceptación o rechazo del pasajero. No asignar todavía.";actionCell.appendChild(wait);}
+    if(item.desvioEstado==="rechazado") addAlternativeControl(actionCell,item);
+    if(item.desvioEstado==="pendiente"||item.desvioEstado==="alternativa_ofrecida") {const wait=document.createElement("p");wait.textContent=item.desvioEstado==="pendiente"?"Esperando aceptación o rechazo del pasajero. No asignar todavía.":"Esperando confirmación de la salida directa por parte del pasajero. No asignar todavía.";actionCell.appendChild(wait);}
     if(item.desvioEstado==="revision_manual") {const wait=document.createElement("p");wait.textContent="Revisión manual obligatoria: no hay cálculo fiable. No asignar recorrido extendido.";actionCell.appendChild(wait);}
     if (item.estado === "finalizada") {
       const invite=document.createElement("button");
