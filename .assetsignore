@@ -19,4 +19,11 @@
 !estilo.css
 !favicon.png
 !imagenes/
-!imagenes/**
+!imagenes/*.avif
+!imagenes/*.jpg
+!imagenes/*.jpeg
+!imagenes/*.jfif
+!imagenes/*.png
+!imagenes/*.webp
+!imagenes/*.ico
+!imagenes/*.webmanifest
