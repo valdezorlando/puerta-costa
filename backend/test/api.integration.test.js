@@ -471,6 +471,60 @@ if (!process.env.DATABASE_URL) {
       });
       assert.equal(otherStopAssignment.response.status, 200, "different destinations and seats may share the same multi-stop trip");
 
+      const dropDate = futureDate(47);
+      const dropTrip = await request("/admin/viajes", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { auto: 5, fechaIda: dropDate, tramo: "ida", destino: "Costa Atlántica" }
+      });
+      assert.equal(dropTrip.response.status, 201);
+      const dropStops = await request("/admin/viajes/" + dropTrip.data.id + "/paradas", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { paradas: [{ orden: 1, localidad: "Mar de Cobo" }, { orden: 2, localidad: "Miramar" }] }
+      });
+      assert.equal(dropStops.response.status, 200);
+      const dropBooking = await request("/reservas", {
+        method: "POST",
+        body: { destino: "Mar del Plata", zona: "Constitución", tipoContratacion: "butaca",
+          cantidadButacas: 1, butacasSeleccionadas: ["asiento-2"], fechaIda: dropDate,
+          mascota: false, nombrePasajero: "Pasajero descenso CI", telefonoPasajero: "5491100000030" }
+      });
+      assert.equal(dropBooking.response.status, 201);
+      const dropReservationId = dropBooking.data.id;
+      const dropOffer = await request("/admin/reservas/" + dropReservationId + "/alternativa-descenso", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { viajeId: Number(dropTrip.data.id), paradaId: Number(dropStops.data.paradas[0].id) }
+      });
+      assert.equal(dropOffer.response.status, 201);
+      assert.equal(dropOffer.data.destinoSolicitado, "Mar del Plata");
+      assert.equal(dropOffer.data.destinoAlternativo, "Mar de Cobo");
+      const dropToken = new URL(dropOffer.data.consentimientoUrl).searchParams.get("token");
+      const dropDetails = await request("/recorridos/consentimiento?token=" + encodeURIComponent(dropToken));
+      assert.equal(dropDetails.response.status, 200);
+      assert.equal(dropDetails.data.alternativaTipo, "descenso");
+      assert.equal(dropDetails.data.destino, "Mar del Plata");
+      assert.equal(dropDetails.data.destinoAlternativo, "Mar de Cobo");
+      const acceptDrop = await request("/recorridos/consentimiento", {
+        method: "POST", body: { token: dropToken, aceptar: true }
+      });
+      assert.equal(acceptDrop.response.status, 200);
+      assert.match(acceptDrop.data.mensaje, /responsabilidad/);
+      const usedDropToken = await request("/recorridos/consentimiento?token=" + encodeURIComponent(dropToken));
+      assert.equal(usedDropToken.response.status, 410);
+      const wrongDropStop = await request("/admin/reservas/" + dropReservationId + "/asignacion", {
+        method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { viajeId: Number(dropTrip.data.id), paradaId: Number(dropStops.data.paradas[1].id), tramo: "ida" }
+      });
+      assert.equal(wrongDropStop.response.status, 409, "the passenger's consent must be tied to one exact stop");
+      const acceptedDropAssignment = await request("/admin/reservas/" + dropReservationId + "/asignacion", {
+        method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { viajeId: Number(dropTrip.data.id), paradaId: Number(dropStops.data.paradas[0].id), tramo: "ida" }
+      });
+      assert.equal(acceptedDropAssignment.response.status, 200);
+      const adminDropRow = await request("/admin/reservas", { cookie: adminCookie });
+      const storedDrop = adminDropRow.data.find((row) => String(row.id) === String(dropReservationId));
+      assert.equal(storedDrop.alternativaTipo, "descenso");
+      assert.equal(String(storedDrop.paradaAlternativaId), String(dropStops.data.paradas[0].id));
+
       const cancelDate = futureDate(50);
       const cancelTrip = await request("/admin/viajes", {
         method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
