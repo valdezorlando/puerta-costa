@@ -510,3 +510,5 @@ Esta sección reemplaza los estados operativos y cifras de rama anteriores, que 
 - No crea reservas, usuarios, pagos ni comprobantes. Sólo hace GET de páginas/recursos y un POST sin efectos a `/crear-pago`, que debe quedar deshabilitado.
 - Se añadieron cinco pruebas de configuración del comprobador remoto. CI run [240](https://github.com/valdezorlando/puerta-costa/actions/runs/51256186808), commit `6def575d785cb4a428588bb5c1c1ce00ee80a3bf`: `success`; auditoría de dependencias: 0 vulnerabilidades; migraciones idempotentes; `npm run check` correcto; `npm test`: 50 aprobadas, 0 fallidas.
 - Esta prueba HTTP está preparada pero no ejecutada contra Render, porque la cuenta continúa suspendida por facturación. Después de que el servicio exista, sigue siendo obligatoria una revisión interactiva real de login, cookies, formularios, paneles, consentimiento, reseñas y comprobantes con datos ficticios.
+
+- El run de CI [241](https://github.com/valdezorlando/puerta-costa/actions/runs/51256246097), commit documental `bf681924122c0da90052c3ae0ebca7cd41802067`, también finalizó `success`; confirma el runbook con las instrucciones del comprobador HTTP remoto.
