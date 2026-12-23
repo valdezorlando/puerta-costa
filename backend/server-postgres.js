@@ -109,6 +109,7 @@ async function requireAuth(req, res, next) {
       clearSessionCookie(res);
       return res.status(401).json({ error: "La sesión venció o fue revocada" });
     }
+    res.setHeader("Cache-Control", "private, no-store");
     req.auth = {
       session_id: result.rows[0].session_id,
       csrf_hash: result.rows[0].csrf_hash,
@@ -855,7 +856,8 @@ app.post("/pagos/comprobante",
       if (typeof token !== "string" || token.length < 32 || token.length > 128) {
         return res.status(410).json({ error: "El enlace de pago no es válido o venció" });
       }
-      const rawName = req.get("x-file-name") || "comprobante";
+      let rawName = "comprobante";
+      try { rawName = decodeURIComponent(req.get("x-file-name") || "comprobante"); } catch (_) {}
       const fileName = rawName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0,100) || "comprobante";
       const hash = crypto.createHash("sha256").update(bytes).digest("hex");
       const saved = await withTransaction(async (client) => {
