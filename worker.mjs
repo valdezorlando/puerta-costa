@@ -30,7 +30,6 @@ const database = databaseModule.default || databaseModule;
 const { app, setStaticAssetsBinding } = server;
 const { withRequestClient } = database;
 
-setStaticAssetsBinding(env.ASSETS);
 const PORT = 3000;
 let serverStarted = false;
 
