@@ -289,3 +289,31 @@ La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a a
 - Se añadieron pruebas unitarias para umbrales ausentes, vacíos, fuera de rango, decimales y configuración explícita.
 - El workflow de CI define 15 minutos exclusivamente para su base PostgreSQL efímera y datos ficticios. Esto no configura el umbral comercial de staging ni producción.
 - Cambios realizados sólo en `security/audit-hardening`. No se modificó `main`, Neon ni Render. La consulta de ejecuciones de GitHub Actions no devolvió todavía una ejecución asociada a los commits recientes; la validación CI queda pendiente de confirmación.
+
+## Correcciones defensivas aplicadas — 23/12/2026
+
+### P0 — punto de entrada SQLite heredado deshabilitado
+- backend/index.js dejó de iniciar el servidor SQLite heredado. Si se ejecuta directamente, termina con código de error y muestra que debe usarse el servidor PostgreSQL.
+- backend/package.json ahora declara server-postgres.js como punto de entrada y npm start inicia el backend PostgreSQL.
+- Esto evita arrancar accidentalmente el servidor anterior, que tenía rutas de operación sin autenticación y servía la raíz completa del repositorio.
+- Verificación local/staging: desde backend, ejecutar node index.js debe terminar con código distinto de cero y sin abrir un puerto; npm start debe iniciar PostgreSQL y responder /health. Confirmar también en Render que Root Directory sea backend y Start Command sea npm start.
+- No se ha eliminado el código histórico ni se migraron automáticamente datos SQLite. Si existieran reservas reales en esa base, su migración requiere un procedimiento separado y controlado.
+
+### P1 — TLS de PostgreSQL con validación estricta
+- backend/db.js ahora exige validación del certificado TLS por defecto y siempre en NODE_ENV=production.
+- La excepción PGSSL=disable sólo se acepta cuando NODE_ENV=test, para el PostgreSQL efímero de CI.
+- Verificación: en staging/producción comprobar que NODE_ENV=production, no definir PGSSL=disable, y realizar una conexión real a Neon. Una CA/certificado inválido debe hacer fallar la conexión, no degradar a TLS sin validación.
+
+### P1 — CI con permisos mínimos y lockfile inmutable
+- .github/workflows/postgres-prep.yml ahora usa permissions: contents: read, elimina la generación automática/actualización del lockfile y no realiza commits desde CI.
+- Las dependencias se instalan con npm ci usando el lockfile versionado.
+- Verificación: ejecutar el workflow y comprobar que instalación, npm audit --omit=dev --audit-level=high, migraciones, npm run check y npm test terminen correctamente; confirmar que el job no escribe commits.
+- La ejecución disparada por los cambios todavía no aparece en GitHub Actions al momento de esta anotación.
+
+### Pendientes no resueltos por un cambio de código
+- Confirmar en Render el Root Directory, Start Command, HTTPS, TRUST_PROXY=true, ALLOWED_ORIGINS, PUBLIC_BASE_URL, DATABASE_URL de staging y credenciales Basic Auth únicas. No se escribieron ni mostraron secretos.
+- Confirmar el servicio correcto y probar headers TLS/HTTP en staging. No hay servicio Render verificable conectado en esta sesión.
+- CSP sigue pendiente de inventario de scripts/estilos/mapas externos. No se aplicó una política estricta a ciegas para evitar romper mapas, formularios o recursos existentes.
+- Rate limiting continúa en memoria por instancia; para despliegue con varias instancias se requiere almacenamiento compartido o protección equivalente en CDN/WAF.
+- Fijar GitHub Actions de terceros por SHA completo, revisar permisos de Neon/Render y preparar rotación de credenciales en el momento de habilitar producción.
+- Estos cambios no prueban el dominio público ni autorizan publicar, activar pagos o modificar DNS.
