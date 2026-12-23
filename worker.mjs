@@ -8,13 +8,6 @@ function setRuntimeEnv(name, value) {
   }
 }
 
-if (!env.HYPERDRIVE || typeof env.HYPERDRIVE.connectionString !== "string") {
-  throw new Error("Falta el binding HYPERDRIVE de Cloudflare");
-}
-if (!env.ASSETS || typeof env.ASSETS.fetch !== "function") {
-  throw new Error("Falta el binding ASSETS de Cloudflare");
-}
-
 process.env.PC_WORKERS_RUNTIME = "1";
 process.env.APP_STAGE = "staging";
 process.env.TRUST_PROXY = "true";
@@ -42,6 +35,7 @@ let serverStarted = false;
 export default {
   fetch(request) {
     if (!serverStarted) {
+      setStaticAssetsBinding(env.ASSETS);
       app.listen(PORT);
       serverStarted = true;
     }
