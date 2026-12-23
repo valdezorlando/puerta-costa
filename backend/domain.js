@@ -15,6 +15,8 @@ function optionalCoordinate(value, min, max, field) {
   return number;
 }
 
+const ALLOWED_SEAT_IDS = new Set(["asiento-delantero", "asiento-1", "asiento-2", "asiento-3"]);
+
 function normalizeReservation(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new Error("Datos de reserva inválidos");
@@ -48,7 +50,7 @@ function normalizeReservation(input) {
   }
   const seats = input.butacasSeleccionadas === undefined ? [] : input.butacasSeleccionadas;
   if (!Array.isArray(seats) || seats.length > 3 ||
-      seats.some((seat) => typeof seat !== "string" || !/^[a-z0-9-]{1,32}$/i.test(seat)) ||
+      seats.some((seat) => typeof seat !== "string" || !ALLOWED_SEAT_IDS.has(seat)) ||
       new Set(seats).size !== seats.length) {
     throw new Error("Selección de butacas inválida");
   }
