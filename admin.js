@@ -61,11 +61,12 @@ async function loadReservations() {
       if(item.estado==="pendiente_confirmacion"){
         const related=(window.payments||[]).filter(p=>String(p.reservaId)===String(item.id));
         const latest=related[0];
+        const approved=related.find(p=>p.estado==="aprobado");
         if(!related.length){
           const price=document.createElement("input");price.type="number";price.min="1";price.step="0.01";price.placeholder="Precio total ARS";price.value=item.total||"";price.style.width="130px";actionCell.appendChild(price);
           const save=document.createElement("button");save.textContent="Guardar precio";save.onclick=async()=>{try{await api("/admin/reservas/"+item.id,{method:"PATCH",body:JSON.stringify({total:Number(price.value),precioConfirmado:true})});await loadReservations();status("Precio confirmado por administración.","success");}catch(e){status(e.message,"error");}};actionCell.appendChild(save);
         }
-        if(item.precioConfirmado && latest && latest.estado==="aprobado"){
+        if(item.precioConfirmado && approved){
           const confirm=document.createElement("button");confirm.textContent="Confirmar reserva";confirm.onclick=async()=>{try{await api("/admin/reservas/"+item.id,{method:"PATCH",body:JSON.stringify({estado:"confirmada"})});await loadReservations();status("Reserva confirmada. Ya puede incluirse en la salida.","success");}catch(e){status(e.message,"error");}};actionCell.appendChild(confirm);
         } else if(item.precioConfirmado && latest && latest.estado==="pendiente_revision" && latest.comprobanteId){
           const wait=document.createElement("span");wait.textContent="Comprobante recibido: pendiente de revisión";actionCell.appendChild(wait);
