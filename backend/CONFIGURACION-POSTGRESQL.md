@@ -51,7 +51,7 @@ Los archivos PDF, PNG y JPEG se guardan en la tabla privada `comprobantes` como 
 ## Pendientes antes de publicar
 
 - Aprobación de proveedor de rutas y tratamiento de coordenadas de pasajeros.
-- Completar integración de la evaluación de desvíos con la pantalla operativa de administración y verificar las coordenadas de cada recorrido.\n- Pruebas HTTP de extremo a extremo del consentimiento y de la oferta/confirmación de salida directa.
+- La pantalla de administración ya permite comparar recorrido actual y propuesto con coordenadas JSON verificadas; falta validarlo con un ORS_API_KEY real en staging y con recorridos de prueba autorizados.\n- Pruebas HTTP de extremo a extremo del consentimiento y de la oferta/confirmación de salida directa.
 - Pruebas de integración de la API contra `migration-test` con `DATABASE_URL` de prueba.
 - Configuración de variables en el servicio de staging y pruebas de extremo a extremo.
 - Confirmación de dominio/orígenes HTTPS y aprobación de publicación.
