@@ -735,6 +735,8 @@ app.patch("/admin/reservas/:id/asignacion", requireAuth, requireRole("admin"), r
            estado_reserva='pendiente_confirmacion'
        FROM viajes v JOIN viaje_paradas p ON p.viaje_id=v.id AND p.id=$4
        WHERE r.id=$1 AND v.id=$2 AND v.estado='no_iniciado'
+         AND r.estado_reserva IN ('solicitud','pendiente_confirmacion')
+         AND (($3='ida' AND r.viaje_id IS NULL) OR ($3='vuelta' AND r.viaje_vuelta_id IS NULL))
          AND r.desvio_estado NOT IN ('pendiente','rechazado','alternativa_ofrecida','revision_manual')
          AND (
            ($3='ida' AND lower(p.localidad)=lower(r.destino) AND (
