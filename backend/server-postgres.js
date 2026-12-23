@@ -36,7 +36,11 @@ app.use((req, res, next) => {
     "font-src 'self' data: https://cdnjs.cloudflare.com; " +
     "connect-src 'self' https://nominatim.openstreetmap.org"
   );
-  if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+  const privateApiRequest = [
+    "/auth/", "/admin/", "/chofer/", "/pagos/", "/recorridos/", "/reservas/"
+  ].some((prefix) => req.path.startsWith(prefix));
+
+  if (!["GET", "HEAD", "OPTIONS"].includes(req.method) || privateApiRequest) {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Referrer-Policy", "no-referrer");
   }
