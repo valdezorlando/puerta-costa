@@ -56,9 +56,16 @@ function addAlternativeControl(root,item){
 
 function addAlternativeDropControl(root,item){
  if(item.fechaVuelta){const note=document.createElement("p");note.textContent="La propuesta de bajar antes del destino sólo está habilitada para viajes de ida. La vuelta debe resolverse con una salida que llegue al destino solicitado.";root.appendChild(note);return;}
- const choices=(window.fleetTrips||[]).filter(trip=>trip.tramo==="ida"&&trip.estado==="no_iniciado"&&trip.fechaIda===item.fechaIda)
-  .map(trip=>({trip,stop:(trip.paradas||[]).find(stop=>String(stop.localidad).trim().toLocaleLowerCase("es-AR")!==String(item.destino).trim().toLocaleLowerCase("es-AR")&&!((trip.paradas||[]).some(p=>String(p.localidad).trim().toLocaleLowerCase("es-AR")===String(item.destino).trim().toLocaleLowerCase("es-AR"))))}))
-  .filter(choice=>choice.stop);
+ const wanted=String(item.destino).trim().toLocaleLowerCase("es-AR");
+ const trips=(window.fleetTrips||[]).filter(trip=>trip.tramo==="ida"&&trip.estado==="no_iniciado"&&trip.fechaIda===item.fechaIda);
+ const choices=[];
+ for(const trip of trips){
+  const stops=trip.paradas||[];
+  if(stops.some(stop=>String(stop.localidad).trim().toLocaleLowerCase("es-AR")===wanted)) continue;
+  for(const stop of stops){
+   if(String(stop.localidad).trim().toLocaleLowerCase("es-AR")!==wanted) choices.push({trip,stop});
+  }
+ }
  if(!choices.length){const note=document.createElement("p");note.textContent="No hay una salida del mismo día con una parada alternativa disponible. No ofrecer un descenso fuera del destino sin verificarlo.";root.appendChild(note);return;}
  const select=document.createElement("select");
  for(const choice of choices){const option=document.createElement("option");option.value=choice.trip.viajeId+"|"+choice.stop.id;option.textContent=choice.trip.fechaIda+" · Auto "+choice.trip.auto+" · bajar en "+choice.stop.localidad;select.appendChild(option);}
@@ -66,7 +73,6 @@ function addAlternativeDropControl(root,item){
  button.onclick=async()=>{try{const parts=select.value.split("|");const result=await api("/admin/reservas/"+item.id+"/alternativa-descenso",{method:"POST",body:JSON.stringify({viajeId:Number(parts[0]),paradaId:Number(parts[1])})});status(result.mensaje,"success");const link=document.createElement("a");link.href=result.consentimientoUrl;link.target="_blank";link.rel="noopener";link.textContent="Abrir consentimiento del pasajero";$("estado").append(" ");$("estado").appendChild(link);}catch(error){status(error.message,"error");}};
  root.appendChild(select);root.appendChild(button);
 }
-
 async function loadReservations() {
   const rows = await api("/admin/reservas");
   const body = $("reservas"); body.replaceChildren();
