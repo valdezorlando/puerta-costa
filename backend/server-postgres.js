@@ -161,7 +161,8 @@ function setStaticAssetsBinding(binding) {
   staticAssetsBinding = binding;
 }
 
-const publicFrontend = express.static(path.join(__dirname, ".."), {
+const publicRoot = typeof __dirname === "string" ? path.join(__dirname, "..") : ".";
+const publicFrontend = express.static(publicRoot, {
   index: "index.html",
   dotfiles: "deny",
   setHeaders(res, filePath) {
