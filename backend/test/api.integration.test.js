@@ -89,7 +89,14 @@ if (!process.env.DATABASE_URL) {
         assert.equal(privateFile.response.status, 404, privatePath);
       }
 
-      const health = await request("/health");
+      const originalNodeEnv = process.env.NODE_ENV;
+      let health;
+      try {
+        process.env.NODE_ENV = "production";
+        health = await request("/health");
+      } finally {
+        process.env.NODE_ENV = originalNodeEnv;
+      }
       assert.equal(health.response.status, 200);
       assert.equal(health.data.storage, "postgresql");
       assert.equal(health.response.headers.get("x-content-type-options"), "nosniff");
