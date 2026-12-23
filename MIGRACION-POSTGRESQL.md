@@ -8,7 +8,7 @@
 
 ## Correspondencia de tablas
 - `reservas`: conserva identificador, datos del pasajero, viaje, butacas, importes, direcciones, coordenadas y estado de recogida.
-- `viajes`: conserva estado operativo, tramo y horarios.
+- `viajes`: representa una salida de un vehículo en una fecha y tramo, con varios destinos/paradas, estado operativo y horarios.
 - `ubicaciones`: conserva última ubicación reportada por vehículo.
 - `schema_migrations`: registra versiones aplicadas.
 
@@ -19,12 +19,15 @@
 - `total` se guarda como NUMERIC(12,2), no como texto.
 - Índices para búsquedas de disponibilidad y reservas recientes.
 - Restricciones de rango y unicidad para evitar viajes duplicados.
+- La migración `004_multi_destination_trips.sql` permite un único viaje por auto/fecha/tramo con múltiples destinos, agrega `viaje_paradas` y registra consentimiento de recorrido extendido y confirmación de fecha alternativa.
+- La migración `004` reemplaza la regla de destino único de `003`: ahora se permiten destinos diferentes en el mismo auto/fecha; siguen bloqueándose butacas solapadas y reservas exclusivas incompatibles. La comparación de butacas convierte correctamente ambos arrays JSONB a texto.
 - La migración `003_reservation_integrity.sql` agrega un trigger con bloqueo transaccional por fecha/auto para rechazar destinos incompatibles, autos exclusivos ya ocupados y butacas superpuestas, incluso ante solicitudes concurrentes.
 - El backend todavía debe traducir el conflicto SQL `23P01` a HTTP 409 y seleccionar/reintentar otro auto cuando corresponda.
+- La base de prueba tiene las cuatro migraciones registradas; las pruebas de multi-destino aceptaron dos destinos distintos en un mismo auto y rechazaron butacas duplicadas y contratación exclusiva incompatible. Se limpiaron las filas de prueba y la tabla `reservas` quedó vacía.
 
 ## Procedimiento obligatorio
 1. No importar las reservas antiguas: el propietario confirmó que eran ficticias.
-2. Aplicar y probar las migraciones `001`, `002` y `003` primero en `migration-test`.
+2. Aplicar y probar las migraciones `001` a `004` primero en `migration-test`.
 3. Implementar acceso PostgreSQL con `pg`, consultas parametrizadas y transacciones.
 4. Adaptar el backend y mapear snake_case a los nombres JSON actuales.
 5. Probar disponibilidad, conflictos simultáneos, autenticación y autorización.
