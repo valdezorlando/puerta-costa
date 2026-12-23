@@ -819,6 +819,10 @@ app.post("/admin/reservas/:id/solicitar-transferencia", requireAuth, requireRole
           [payment.rows[0].id, sha256(token)]
         );
       }
+      await client.query(
+        "INSERT INTO pagos_eventos (pago_id, actor_usuario_id, accion, detalle) VALUES ($1,$2,'solicitado',$3::jsonb)",
+        [payment.rows[0].id, req.auth.user.id, JSON.stringify({ importe: Number(payment.rows[0].importe), alias: payment.rows[0].alias_destino })]
+      );
       return { ...payment.rows[0], token };
     });
     res.status(201).json({
@@ -895,6 +899,10 @@ app.post("/pagos/comprobante",
           ["db:" + receipt.rows[0].id, invitation.rows[0].pago_id]
         );
         await client.query("UPDATE pagos_invitaciones SET usado_en=NOW() WHERE id=$1", [invitation.rows[0].id]);
+        await client.query(
+          "INSERT INTO pagos_eventos (pago_id, accion, detalle) VALUES ($1,'comprobante_recibido',$2::jsonb)",
+          [invitation.rows[0].pago_id, JSON.stringify({ mime, tamanoBytes: bytes.length, sha256: hash })]
+        );
         return invitation.rows[0].pago_id;
       });
       res.status(201).json({ ok: true, pagoId: saved, mensaje: "Comprobante recibido. El pago queda pendiente de verificación administrativa." });
@@ -952,6 +960,10 @@ app.post("/admin/pagos/:id/revision", requireAuth, requireRole("admin"), require
       const updated = await client.query(
         "UPDATE pagos SET estado=$1, revisado_por=$2, revisado_en=NOW(), motivo_revision=$3 WHERE id=$4 RETURNING id, reserva_id AS \\"reservaId\\", estado",
         [estado, req.auth.user.id, estado === "rechazado" ? motivo.trim() : null, req.params.id]
+      );
+      await client.query(
+        "INSERT INTO pagos_eventos (pago_id, actor_usuario_id, accion, detalle) VALUES ($1,$2,$3,$4::jsonb)",
+        [req.params.id, req.auth.user.id, estado, JSON.stringify({ motivo: estado === "rechazado" ? motivo.trim() : null })]
       );
       return updated.rows[0];
     });
