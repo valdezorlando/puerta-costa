@@ -35,7 +35,7 @@
         ? "Para llegar a " + data.destino + ", el recorrido propuesto agrega aproximadamente " +
           data.minutosExtra + " minutos. ¿Aceptás expresamente ese recorrido extendido?"
         : alternativeDrop
-          ? "No hay una salida que llegue a " + data.destino + ". Te proponemos bajar en " +
+          ? "La salida propuesta no llega a " + data.destino + ". Te proponemos bajar en " +
             data.destinoAlternativo + ". Atención: el tramo desde " + data.destinoAlternativo + " hasta " +
             data.destino + " no está incluido ni garantizado por Puerta Costa. Si aceptás, asumís la responsabilidad " +
             "de organizar y realizar por tu cuenta ese tramo restante."
