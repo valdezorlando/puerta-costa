@@ -765,10 +765,13 @@ app.post("/admin/reservas/:id/alternativa-directa", requireAuth, requireRole("ad
     const token = crypto.randomBytes(32).toString("base64url");
     const offered = await withTransaction(async (client) => {
       const reservation = await client.query(
-        "SELECT id, fecha_ida, destino, desvio_estado FROM reservas WHERE id=$1 FOR UPDATE",
+        "SELECT id, fecha_ida, destino, desvio_estado, estado_reserva, viaje_id FROM reservas WHERE id=$1 FOR UPDATE",
         [req.params.id]
       );
-      if (!reservation.rowCount || !["rechazado", "alternativa_ofrecida"].includes(reservation.rows[0].desvio_estado)) {
+      if (!reservation.rowCount ||
+          ["cancelada", "finalizada"].includes(reservation.rows[0].estado_reserva) ||
+          reservation.rows[0].viaje_id ||
+          !["rechazado", "alternativa_ofrecida"].includes(reservation.rows[0].desvio_estado)) {
         const error = new Error("La reserva no está esperando una alternativa directa"); error.status = 409; throw error;
       }
       const trip = await client.query(
