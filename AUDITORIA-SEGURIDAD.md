@@ -355,3 +355,12 @@ La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a a
 - backend/test/db-security.test.js prueba que sslmode=no-verify, ssl=0, PGSSL=disable y PGSSL_REJECT_UNAUTHORIZED=false no pueden degradar TLS fuera de test; también valida CA custom y URLs inválidas.
 - Verificación: npm test debe incluir cinco pruebas de configuración TLS; después, staging debe conectar a Neon sin parámetros SSL en DATABASE_URL (se eliminan automáticamente) y fallar ante certificados no confiables.
 - Referencia técnica: documentación oficial node-postgres SSL: https://github.com/brianc/node-postgres-docs/blob/master/content/features/6-ssl.mdx
+## Verificación de protección TLS de DATABASE_URL — 23/12/2026
+
+- GitHub Actions run 178, commit `5ac2c40a1dc5d1dec9c0277a103c9f565e50d7b7`: `success`.
+- `npm audit --omit=dev --audit-level=high`: 0 vulnerabilidades.
+- `npm run check`: correcto.
+- `npm test`: 24 pruebas aprobadas, 0 fallidas, 0 omitidas.
+- Cinco pruebas nuevas validan que `sslmode=no-verify`, `ssl=0`, `PGSSL=disable` y `PGSSL_REJECT_UNAUTHORIZED=false` no pueden desactivar TLS fuera del entorno efímero de test; comprueban además CA privada y rechazo de URL inválida.
+- La suite sigue usando PostgreSQL efímero. La conexión a Neon real requiere el secreto `DATABASE_URL` cargado por el titular en el servicio de staging; no se ha expuesto ni trasladado desde la cuenta conectada.
+- `backend/CONFIGURACION-POSTGRESQL.md` quedó alineado con el comando de inicio PostgreSQL y la nueva política TLS.
