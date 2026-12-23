@@ -396,3 +396,10 @@ La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a a
 - La compatibilidad GET no debe retirarse antes de que caduque el último enlace viejo: las invitaciones de reseña pueden durar 30 días; pagos y consentimientos de recorridos duran 48 horas.
 - Verificación: abrir los enlaces nuevos en navegador, confirmar que la petición del documento no lleva `token` en query y que las llamadas POST a los endpoints de detalle contienen el token sólo en el body. Comprobar que los enlaces antiguos siguen funcionando hasta su expiración.
 - Esta mitigación reduce exposición en access logs y Referer; no sustituye HTTPS ni la protección de los tokens contra captura en el dispositivo del destinatario.
+## Origen obligatorio en operaciones administrativas — 23/12/2026
+
+- `requireCsrf` ahora exige que toda mutación autenticada tenga un encabezado `Origin` presente y exactamente incluido en `ALLOWED_ORIGINS`. Un origen ausente, `null` o no permitido se rechaza con 403 incluso si el token CSRF es correcto.
+- El workflow de CI configura `ALLOWED_ORIGINS=https://puerta-costa.test`; el helper HTTP simula el mismo origen de la aplicación.
+- Se añadieron pruebas que verifican rechazo con origen externo y con encabezado Origin ausente. Las mutaciones normales del flujo de integración usan el origen permitido.
+- Impacto: clientes administrativos no navegador o integraciones que antes omitían Origin deberán enviarlo explícitamente y estar en ALLOWED_ORIGINS. El frontend del propio sitio ya usa peticiones same-origin y no debería necesitar cambios.
+- Verificación en staging: intentar una mutación administrativa autenticada con CSRF válido pero sin Origin y con Origin externo; ambas deben devolver 403. Repetir desde el panel bajo el origen oficial y comprobar que la operación legítima siga funcionando.
