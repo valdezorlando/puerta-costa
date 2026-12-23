@@ -104,6 +104,22 @@ app.use((req, res, next) => {
 
 app.use(express.json({ limit: "32kb" }));
 
+const NO_STORE_PAGES = new Set([
+  "/admin.html",
+  "/bootstrap.html",
+  "/chofer.html",
+  "/opinar.html",
+  "/pagar.html",
+  "/recorrido.html"
+]);
+app.use((req, res, next) => {
+  if (NO_STORE_PAGES.has(req.path)) {
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("Referrer-Policy", "no-referrer");
+  }
+  next();
+});
+
 // Publicamos únicamente las páginas y recursos que forman parte del frontend.
 // Evita que documentación, migraciones, código del backend o archivos auxiliares
 // alojados en la raíz del repositorio se conviertan accidentalmente en recursos web.
