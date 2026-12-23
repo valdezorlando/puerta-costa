@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "node --test",
-    "check": "node --check server-postgres.js && node --check migrate.js && node --check domain.js && node --check ../admin.js && node --check ../chofer.js && node --check ../opinar.js && node --check ../app.js && node --check ../bootstrap.js && node --check ../pagar.js",
+    "check": "node --check server-postgres.js && node --check migrate.js && node --check domain.js && node --check routing.js && node --check ../admin.js && node --check ../chofer.js && node --check ../opinar.js && node --check ../app.js && node --check ../bootstrap.js && node --check ../pagar.js",
     "migrate": "node migrate.js",
     "start:postgres": "node server-postgres.js"
   },
