@@ -17,6 +17,16 @@ const allowedOrigins = new Set((process.env.ALLOWED_ORIGINS || "")
   .split(",").map((value) => value.trim()).filter(Boolean));
 
 app.disable("x-powered-by");
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "geolocation=(self)");
+  if (process.env.NODE_ENV === "production") {
+    res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
+  next();
+});
 if (process.env.TRUST_PROXY === "true") app.set("trust proxy", 1);
 app.use(express.json({ limit: "32kb" }));
 app.use((req, res, next) => req.path.startsWith("/backend/") ? res.sendStatus(404) : next());
