@@ -21,7 +21,7 @@ form.addEventListener("submit",async(event)=>{
  if(!["application/pdf","image/png","image/jpeg"].includes(file.type)){message.textContent="Formato no permitido. Usá PDF, PNG o JPEG.";return;}
  const button=form.querySelector("button");button.disabled=true;message.textContent="Enviando comprobante…";
  try{
-  const response=await fetch("/pagos/comprobante",{method:"POST",headers:{"Content-Type":file.type,"X-Upload-Token":token,"X-File-Name":file.name},body:file,credentials:"same-origin"});
+  const response=await fetch("/pagos/comprobante",{method:"POST",headers:{"Content-Type":file.type,"X-Upload-Token":token,"X-File-Name":encodeURIComponent(file.name)},body:file,credentials:"same-origin"});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||"No se pudo enviar el comprobante");
   form.hidden=true;message.textContent="Comprobante recibido. El pago quedó pendiente de verificación administrativa.";
