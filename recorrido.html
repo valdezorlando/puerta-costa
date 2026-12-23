@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Confirmación de recorrido | Puerta Costa</title>
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <main class="contenedor" style="max-width:720px;margin:40px auto;padding:24px">
+    <h1>Confirmación de recorrido</h1>
+    <p id="estado" role="status">Estamos verificando tu enlace…</p>
+    <section id="detalle" hidden>
+      <p id="explicacion"></p>
+      <p id="fecha-alternativa"></p>
+      <p>Tu respuesta queda registrada. La reserva no se confirma automáticamente: administración todavía debe revisar la asignación, el precio y el pago.</p>
+      <button id="aceptar" type="button">Aceptar propuesta</button>
+      <button id="rechazar" type="button">Rechazar propuesta</button>
+    </section>
+    <p><a href="/">Volver a Puerta Costa</a></p>
+  </main>
+  <script src="recorrido.js"></script>
+</body>
+</html>
