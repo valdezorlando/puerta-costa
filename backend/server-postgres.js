@@ -25,7 +25,7 @@ app.use(cors({
   credentials: true,
   origin(origin, callback) {
     if (!origin || allowedOrigins.has(origin)) return callback(null, true);
-    return callback(new Error("Origen no permitido"));
+    const error = new Error("Origen no permitido"); error.status = 403; return callback(error);
   }
 }));
 
@@ -709,6 +709,12 @@ app.post("/crear-pago", (req, res) => res.status(503).json({
 app.use((error, req, res, next) => {
   console.error("Error API Puerta Costa:", error.message);
   if (res.headersSent) return next(error);
+  if (["23P01", "23505", "23514"].includes(error.code)) {
+    return res.status(409).json({ error: "La operación entra en conflicto con una reserva o regla de integridad existente" });
+  }
+  if (error.code === "23503" || error.code === "23502" || error.code === "22P02") {
+    return res.status(400).json({ error: "Los datos enviados no cumplen las reglas de la reserva" });
+  }
   res.status(error.status || 500).json({
     error: error.status ? error.message : "Error interno del servidor"
   });
