@@ -126,3 +126,8 @@ Se añadieron asignaciones y paradas independientes para ida y vuelta, estados d
 Se implementó en el backend candidato el circuito: administración fija precio y asigna todos los tramos; genera enlace temporal de pago; el pasajero ve total, seña del 20%, saldo y alias `envara2027`; sube PDF/PNG/JPEG de hasta 5 MiB; el archivo queda como BYTEA privado en PostgreSQL; administración descarga y aprueba/rechaza; sólo un pago aprobado por el importe exacto de la seña permite confirmar la reserva. La operación queda auditada en `pagos_eventos`. Mercado Pago sigue deshabilitado.
 
 La migración 009/010 fue aplicada en `migration-test`. Prueba de tabla y archivo ficticio completada y limpiada. El endpoint y las pantallas aún no están activas en producción porque `backend/index.js` sigue siendo SQLite; falta probar la API conectada a la base mediante entorno de prueba antes de cambiar el punto de entrada.
+
+
+## Datos de extras y precio orientativo
+
+La migración 011 agrega `reservas.extras`; el formulario envía los cuatro extras y el panel admin los muestra. El total del navegador se ignora y se presenta sólo como orientativo. Administración debe cargar el precio definitivo en el servidor antes de solicitar la seña.
