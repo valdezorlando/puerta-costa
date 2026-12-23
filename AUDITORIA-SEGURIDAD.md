@@ -182,3 +182,10 @@ No se ha integrado ningún motor de rutas ni se han enviado coordenadas a tercer
 6. La rotación/revocación de la credencial anterior de Mercado Pago queda para el final, antes de habilitar pagos o publicar producción.
 
 Esta reauditoría es estática y de lectura directa de GitHub/Neon; no constituye prueba de penetración ni certificación de seguridad.
+
+
+### Continuación de trabajo — 23/12/2026
+- Endurecimiento aplicado en `backend/server-postgres.js`: la respuesta de `GET /pagos/detalle` ahora establece `Cache-Control: no-store` y `Referrer-Policy: no-referrer`. El enlace temporal de pago actúa como credencial bearer; evitar caché y filtración por Referer reduce exposición accidental.
+- Commit: `683e7b9` en `security/audit-hardening`.
+- Se consultó GitHub Actions para el commit; la integración no devolvió ejecuciones asociadas. Por lo tanto, este cambio aún no tiene validación automatizada confirmada.
+- No se modificaron datos de reservas, cuentas, pagos, comprobantes, ni la rama principal.
