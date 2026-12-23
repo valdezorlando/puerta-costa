@@ -48,3 +48,12 @@ test("valida coordenadas dentro de rango", () => {
 test("rechaza vuelta anterior a la ida", () => {
   assert.throws(() => normalizeReservation({ ...valid, fechaVuelta: "2027-01-10" }));
 });
+
+test("exige una fecha de viaje y rechaza fechas pasadas", () => {
+  assert.throws(() => normalizeReservation({ ...valid, fechaIda: null, fechaVuelta: null }));
+  assert.throws(() => normalizeReservation({ ...valid, fechaIda: "2020-01-01" }));
+});
+
+test("rechaza teléfonos con caracteres no permitidos", () => {
+  assert.throws(() => normalizeReservation({ ...valid, telefonoPasajero: "telefono-invalido" }));
+});
