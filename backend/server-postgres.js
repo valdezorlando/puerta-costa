@@ -94,8 +94,20 @@ const rateLimiter = createRateLimiter({
 });
 app.use(rateLimiter);
 
+function isPublicStagingPreviewRequest(req) {
+  if (!["GET", "HEAD"].includes(req.method)) return false;
+  if (["/", "/index.html", "/app.js", "/estilo.css", "/favicon.png", "/privacidad.html"].includes(req.path)) {
+    return true;
+  }
+  return req.path.startsWith("/imagenes/") && isAllowedPublicAsset(req.path);
+}
+
 app.use((req, res, next) => {
-  if (!stagingMode || req.path === "/health") return next();
+  // La vista pública de demostración sólo entrega la portada y recursos visuales.
+  // Todas las páginas operativas y cualquier API/mutación siguen protegidas.
+  if (!stagingMode || req.path === "/health" ||
+      req.path === "/disponibilidad" && ["GET", "HEAD"].includes(req.method) ||
+      isPublicStagingPreviewRequest(req)) return next();
   if (!stagingCredentialsConfigured) {
     res.setHeader("Cache-Control", "no-store");
     return res.status(503).send("Staging bloqueado: faltan credenciales Basic Auth.");
