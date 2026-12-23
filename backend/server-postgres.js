@@ -166,9 +166,6 @@ app.use(cors({
   }
 }));
 
-const rateLimiter = createRateLimiter();
-app.use(rateLimiter);
-
 function sha256(value) {
   return crypto.createHash("sha256").update(value).digest("hex");
 }
