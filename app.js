@@ -150,10 +150,17 @@ checkHeladerita.addEventListener("change", calcularPrecio);
 checkMaletaAdicional.addEventListener("change", calcularPrecio);
 selectDestino.addEventListener("change", actualizarDisponibilidad);
 
-function agregarParrafoSeguro(parent, texto, color) {
+function agregarParrafoSeguro(parent, texto, color, negrita) {
     const parrafo = document.createElement("p");
     if (color) parrafo.style.color = color;
-    parrafo.textContent = String(texto == null ? "" : texto);
+    const contenido = String(texto == null ? "" : texto);
+    if (negrita) {
+        const fuerte = document.createElement("strong");
+        fuerte.textContent = contenido;
+        parrafo.appendChild(fuerte);
+    } else {
+        parrafo.textContent = contenido;
+    }
     parent.appendChild(parrafo);
     return parrafo;
 }
@@ -253,14 +260,14 @@ function mostrarResumen() {
         const data = resultado.data && typeof resultado.data === "object" ? resultado.data : {};
 
         if (!resultado.ok) {
-            agregarParrafoSeguro(confirmacion, "No se pudo completar la reserva.", "#e74c3c");
+            agregarParrafoSeguro(confirmacion, "No se pudo completar la reserva.", "#e74c3c", true);
             const error = typeof data.error === "string" ? data.error : "Error desconocido";
             agregarParrafoSeguro(confirmacion, error, "#e74c3c");
             return;
         }
 
         const estado = typeof data.estado === "string" ? data.estado : "solicitud";
-        agregarParrafoSeguro(confirmacion, "Recibimos tu solicitud de viaje.", "#b7791f");
+        agregarParrafoSeguro(confirmacion, "Recibimos tu solicitud de viaje.", "#b7791f", true);
         agregarParrafoEtiquetaSeguro(confirmacion, "Número de solicitud: #", data.id);
         agregarParrafoEtiquetaSeguro(confirmacion, "Estado: ", estado);
         agregarParrafoSeguro(confirmacion, "Esto todavía no confirma el viaje ni reserva una butaca. Puerta Costa debe verificar disponibilidad, recorrido y precio, y luego informarte cómo continuar.");
