@@ -290,6 +290,10 @@ app.get("/admin/reservas", requireAuth, requireRole("admin"), async (req, res, n
         telefono_pasajero AS "telefonoPasajero", direccion_origen AS "direccionOrigen",
         direccion_destino AS "direccionDestino", lat_origen AS "latOrigen", lng_origen AS "lngOrigen",
         lat_destino AS "latDestino", lng_destino AS "lngDestino", extras,
+        acepta_recorrido_extendido AS "aceptaRecorridoExtendido",
+        recorrido_extendido_minutos AS "recorridoExtendidoMinutos",
+        desvio_estado AS "desvioEstado", fecha_alternativa_ofrecida AS "fechaAlternativaOfrecida",
+        fecha_alternativa_confirmada AS "fechaAlternativaConfirmada", viaje_alternativo_id AS "viajeAlternativoId",
         auto_vuelta AS "autoVuelta", viaje_id AS "viajeId", viaje_vuelta_id AS "viajeVueltaId",
         estado_reserva AS estado, precio_confirmado AS "precioConfirmado"
        FROM reservas ORDER BY creado_en DESC NULLS LAST LIMIT 500`
@@ -352,7 +356,7 @@ app.get("/admin/flota", requireAuth, requireRole("admin"), async (req, res, next
     const result = await pool.query(
       `SELECT v.id AS "viajeId", v.auto, v.fecha_ida AS "fechaIda", v.tramo, v.estado,
         (SELECT COUNT(*)::int FROM reservas r WHERE r.viaje_id=v.id OR r.viaje_vuelta_id=v.id) AS pasajeros,
-        (SELECT COALESCE(json_agg(json_build_object('id', p.id, 'orden', p.orden, 'localidad', p.localidad, 'direccion', p.direccion)), '[]'::json)
+        (SELECT COALESCE(json_agg(json_build_object('id', p.id, 'orden', p.orden, 'localidad', p.localidad, 'direccion', p.direccion, 'lat', p.lat, 'lng', p.lng)), '[]'::json)
           FROM viaje_paradas p WHERE p.viaje_id=v.id) AS paradas,
         (SELECT COALESCE(json_agg(json_build_object('id', r.id, 'destino', r.destino, 'estado', r.estado_reserva)), '[]'::json)
           FROM reservas r WHERE r.viaje_id=v.id OR r.viaje_vuelta_id=v.id) AS reservas
