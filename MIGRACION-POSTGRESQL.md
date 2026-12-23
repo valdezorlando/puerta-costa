@@ -72,3 +72,8 @@ La migración `008_round_trip_conflict_integrity` reemplaza el trigger de confli
 - `009_transfer_receipts`: invitaciones de pago con token hash de 48 horas y tabla `comprobantes` con archivo BYTEA privado (PDF, PNG o JPEG, máximo 5 MiB), hash SHA-256 y metadatos.
 - `010_payment_audit`: bitácora de solicitud, recepción, aprobación y rechazo de transferencias.
 - Ambas aplicadas sólo en Neon `migration-test`. Prueba de almacenamiento: inserté un archivo PDF ficticio en la tabla, leí sus metadatos/tamaño y eliminé los registros de prueba. Verificación final: migraciones 001–010, cero reservas, cero pagos y cero comprobantes de prueba.
+
+
+## Migración 011 — extras de equipaje (23/12/2026)
+
+Agrega `reservas.extras` como JSONB validado. La solicitud conserva reposera, carpa, heladerita y maleta adicional, sin confiar en el total enviado por el navegador. Aplicada sólo en Neon `migration-test`.
