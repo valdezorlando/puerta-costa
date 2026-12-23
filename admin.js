@@ -71,7 +71,11 @@ async function loadReservations() {
     }
     if(item.desvioEstado==="rechazado") addAlternativeControl(actionCell,item);
     if(item.desvioEstado==="pendiente"||item.desvioEstado==="alternativa_ofrecida") {const wait=document.createElement("p");wait.textContent=item.desvioEstado==="pendiente"?"Esperando aceptación o rechazo del pasajero. No asignar todavía.":"Esperando confirmación de la salida directa por parte del pasajero. No asignar todavía.";actionCell.appendChild(wait);}
-    if(item.desvioEstado==="revision_manual") {const wait=document.createElement("p");wait.textContent="Revisión manual obligatoria: no hay cálculo fiable. No asignar recorrido extendido.";actionCell.appendChild(wait);}
+    if(item.desvioEstado==="revision_manual") {
+      const wait=document.createElement("p");wait.textContent="Revisión manual obligatoria. Si comprobaste que el trayecto es directo y no agrega desvío, dejá constancia; si no, no lo marques como directo.";actionCell.appendChild(wait);
+      const reason=document.createElement("input");reason.placeholder="Motivo de revisión (20 a 500 caracteres)";reason.maxLength=500;reason.style.width="min(100%,320px)";actionCell.appendChild(reason);
+      const review=document.createElement("button");review.textContent="Registrar recorrido directo";review.onclick=async()=>{try{await api("/admin/reservas/"+item.id+"/confirmar-recorrido-directo",{method:"POST",body:JSON.stringify({motivo:reason.value})});await loadReservations();status("Revisión manual registrada. Ahora podés continuar con la asignación.","success");}catch(error){status(error.message,"error");}};actionCell.appendChild(review);
+    }
     if (item.estado === "finalizada") {
       const invite=document.createElement("button");
       invite.textContent="Crear invitación de opinión";
