@@ -62,6 +62,13 @@ Fuentes oficiales:
 
 ## Situación actual
 
-No existe aún un Worker desplegado ni un ID de Hyperdrive creado. No se ha probado conexión real Cloudflare–Neon ni navegación remota. No hay credenciales Cloudflare disponibles en este flujo. Por lo tanto, esta rama documenta la compatibilidad y el plan de adaptación, pero **no representa un despliegue funcional**.
+Hyperdrive ya fue creado manualmente en Cloudflare y el usuario confirmó que la conexión coincide con la rama Neon `puerta-costa-staging`.
 
-La cuenta Cloudflare debe crearse/verificarse y el recurso Hyperdrive debe configurarse por una persona con acceso al panel. No introducir contraseñas, API tokens ni connection strings en el repositorio o en el chat.
+- Configuración: `puerta-costa-staging`
+- Tipo: PostgreSQL, conexión pública.
+- ID de configuración: `cb13cde7552246aa9bd4f0e33c7610fc`
+- Base de datos: `puerta_costa`
+- Host verificado: `ep-wispy-bread-b62nacdc.c-2.sa-east-1.aws.neon.tech`
+- El panel mostraba estado `Inactivo` y cero consultas al momento de la verificación; esto es esperable antes de enlazar un Worker y no demuestra por sí solo un error de credenciales.
+
+Todavía no existe un Worker desplegado ni se ha probado una consulta real desde Cloudflare hacia Neon. La configuración Hyperdrive es un recurso existente, pero esta rama **no representa todavía un despliegue funcional**. No introducir contraseñas, API tokens o connection strings en el repositorio o en el chat.
