@@ -2,7 +2,6 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-const { pool } = require("./db");
 const { buildPoolOptions } = require("./db-config");
 const { createRoutingClient } = require("./routing");
 
@@ -36,7 +35,10 @@ function validateEnvironment(env = process.env) {
   assert(env.APP_STAGE === "staging", "APP_STAGE debe ser staging");
   assert(env.NODE_ENV === "production", "NODE_ENV debe ser production para validar TLS y cookies seguras");
   assert(env.DATABASE_URL, "Falta DATABASE_URL");
-  assert(env.PGSSL !== "disable", "PGSSL=disable no está permitido en staging");
+  assert(!env.PGSSL, "PGSSL debe permanecer sin configurar en staging");
+  assert(env.PGSSL_REJECT_UNAUTHORIZED !== "false",
+    "PGSSL_REJECT_UNAUTHORIZED=false no está permitido en staging");
+  assert(!env.MP_ACCESS_TOKEN, "Mercado Pago debe permanecer deshabilitado en staging");
   assert(env.STAGING_BASIC_USER, "Falta STAGING_BASIC_USER");
   assert(
     typeof env.STAGING_BASIC_PASSWORD === "string" && env.STAGING_BASIC_PASSWORD.length >= 24,
@@ -45,9 +47,16 @@ function validateEnvironment(env = process.env) {
   assert(env.TRUST_PROXY === "true", "TRUST_PROXY debe ser true en Render");
   assert(typeof env.PUBLIC_BASE_URL === "string" && env.PUBLIC_BASE_URL.startsWith("https://"),
     "PUBLIC_BASE_URL debe usar HTTPS");
-  const publicOrigin = new URL(env.PUBLIC_BASE_URL).origin;
-  const allowedOrigins = (env.ALLOWED_ORIGINS || "").split(",").map((value) => value.trim());
-  assert(allowedOrigins.includes(publicOrigin), "ALLOWED_ORIGINS debe incluir el origen HTTPS exacto del staging");
+  const publicUrl = new URL(env.PUBLIC_BASE_URL);
+  assert(publicUrl.protocol === "https:" &&
+    !publicUrl.username && !publicUrl.password &&
+    (publicUrl.pathname === "/" || publicUrl.pathname === "") &&
+    !publicUrl.search && !publicUrl.hash,
+    "PUBLIC_BASE_URL debe ser el origen HTTPS sin credenciales, ruta, query ni fragmento");
+  const publicOrigin = publicUrl.origin;
+  const allowedOrigins = (env.ALLOWED_ORIGINS || "").split(",").map((value) => value.trim()).filter(Boolean);
+  assert(allowedOrigins.length === 1 && allowedOrigins[0] === publicOrigin,
+    "ALLOWED_ORIGINS debe contener únicamente el origen HTTPS exacto del staging");
   const threshold = Number(env.DETOUR_CONSENT_THRESHOLD_MINUTES);
   assert(Number.isInteger(threshold) && threshold >= 1 && threshold <= 240,
     "DETOUR_CONSENT_THRESHOLD_MINUTES debe ser un entero entre 1 y 240");
@@ -58,6 +67,7 @@ function validateEnvironment(env = process.env) {
 }
 
 async function main() {
+  const { pool } = require("./db");
   const results = [];
   let client;
   try {
@@ -172,4 +182,8 @@ async function main() {
   }
 }
 
-main();
+if (require.main === module) {
+  main();
+}
+
+module.exports = { validateEnvironment, REQUIRED_TABLES, TEST_ROUTE };
