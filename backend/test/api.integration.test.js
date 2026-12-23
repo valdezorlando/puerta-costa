@@ -82,6 +82,17 @@ if (!process.env.DATABASE_URL) {
       });
       assert.equal(csrfDenied.response.status, 403);
 
+      const invalidTripDate = await request("/admin/viajes", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { auto: 1, fechaIda: "2026-02-30", tramo: "ida", destino: "Pinamar" }
+      });
+      assert.equal(invalidTripDate.response.status, 400);
+      const pastTripDate = await request("/admin/viajes", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { auto: 1, fechaIda: futureDate(-1), tramo: "ida", destino: "Pinamar" }
+      });
+      assert.equal(pastTripDate.response.status, 400);
+
       const tripDate = futureDate(30);
       const trip = await request("/admin/viajes", {
         method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
@@ -89,6 +100,11 @@ if (!process.env.DATABASE_URL) {
       });
       assert.equal(trip.response.status, 201);
       const tripId = trip.data.id;
+      const duplicateTrip = await request("/admin/viajes", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { auto: 1, fechaIda: tripDate, tramo: "ida", destino: "Villa Gesell" }
+      });
+      assert.equal(duplicateTrip.response.status, 409, "a repeated vehicle/date/leg must not silently overwrite the existing departure");
 
       const stops = await request("/admin/viajes/" + tripId + "/paradas", {
         method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
