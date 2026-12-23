@@ -67,6 +67,8 @@ if (!process.env.DATABASE_URL) {
       const lockedAdmin = await fetch(base + "/admin.html");
       assert.equal(lockedAdmin.status, 401);
       assert.match(lockedAdmin.headers.get("www-authenticate") || "", /^Basic realm=/);
+      assert.equal(lockedAdmin.headers.get("cache-control"), "no-store");
+      assert.equal(lockedAdmin.headers.get("x-powered-by"), null);
 
       // El servidor sólo debe publicar los recursos explícitamente autorizados.
       const publicIndex = await request("/");
@@ -90,6 +92,14 @@ if (!process.env.DATABASE_URL) {
       const health = await request("/health");
       assert.equal(health.response.status, 200);
       assert.equal(health.data.storage, "postgresql");
+      assert.equal(health.response.headers.get("x-content-type-options"), "nosniff");
+      assert.equal(health.response.headers.get("x-frame-options"), "DENY");
+      assert.equal(health.response.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
+      assert.equal(health.response.headers.get("permissions-policy"), "geolocation=(self)");
+      assert.equal(health.response.headers.get("strict-transport-security"), "max-age=31536000; includeSubDomains");
+      assert.equal(health.response.headers.get("x-powered-by"), null);
+      assert.equal(health.response.headers.get("content-security-policy"), null,
+        "CSP remains Report-Only until browser validation is complete");
       const cspReportOnly = health.response.headers.get("content-security-policy-report-only") || "";
       assert.match(cspReportOnly, /default-src 'self'/);
       assert.match(cspReportOnly, /script-src 'self' https:\/\/unpkg\.com/);
