@@ -516,6 +516,27 @@ if (!process.env.DATABASE_URL) {
         body: { estado: "pendiente_confirmacion" }
       });
       assert.equal(reopenCanceled.response.status, 409);
+
+      const cancelDriver = await request("/admin/choferes", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { username: "ci-cancel-driver", password: "CI-cancel-driver-password-strong-2026!", auto: 6 }
+      });
+      assert.equal(cancelDriver.response.status, 201);
+      const cancelDriverLogin = await request("/auth/login", {
+        method: "POST", body: { username: "ci-cancel-driver", password: "CI-cancel-driver-password-strong-2026!" }
+      });
+      assert.equal(cancelDriverLogin.response.status, 200);
+      const cancelDriverCookie = (cancelDriverLogin.response.headers.get("set-cookie") || "").split(";")[0];
+      const cancelDriverTrips = await request("/chofer/me", { cookie: cancelDriverCookie });
+      assert.equal(cancelDriverTrips.response.status, 200);
+      const emptyCancelTrip = cancelDriverTrips.data.find((item) => String(item.viaje_id) === String(cancelTrip.data.id));
+      assert.ok(emptyCancelTrip);
+      assert.equal(emptyCancelTrip.reservas.length, 0, "cancelled passengers must disappear from the driver's itinerary");
+      const startEmptyTrip = await request("/chofer/viajes/" + cancelTrip.data.id + "/estado", {
+        method: "POST", cookie: cancelDriverCookie,
+        headers: authHeaders(cancelDriverLogin.data.csrfToken), body: { estado: "en_curso" }
+      });
+      assert.equal(startEmptyTrip.response.status, 200, "cancelled reservations must not block the vehicle from starting");
     } finally {
       await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
       await pool.end();
