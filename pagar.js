@@ -10,7 +10,7 @@ async function init(){
  const response=await fetch("/pagos/detalle?token="+encodeURIComponent(token),{credentials:"same-origin"});
  const data=await response.json().catch(()=>({}));
  if(!response.ok)throw new Error(data.error||"No se pudo validar el enlace");
- detail.textContent="Importe a transferir: $"+Number(data.importe).toLocaleString("es-AR",{minimumFractionDigits:2})+" · Alias: "+data.alias+" · Vence: "+new Date(data.expiraEn).toLocaleString("es-AR");
+ detail.textContent="Total del viaje: $"+Number(data.total_reserva).toLocaleString("es-AR",{minimumFractionDigits:2})+" · Seña (20%): $"+Number(data.importe).toLocaleString("es-AR",{minimumFractionDigits:2})+" · Saldo restante: $"+Number(data.saldo).toLocaleString("es-AR",{minimumFractionDigits:2})+" · Alias: "+data.alias+" · Vence: "+new Date(data.expiraEn).toLocaleString("es-AR");
  form.hidden=false;
 }
 form.addEventListener("submit",async(event)=>{
