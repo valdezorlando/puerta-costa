@@ -356,26 +356,48 @@ app.patch("/admin/reservas/:id", requireAuth, requireRole("admin"), requireCsrf,
     if (total !== undefined && (!Number.isFinite(Number(total)) || Number(total) <= 0)) {
       return res.status(400).json({ error: "El precio debe ser mayor que cero" });
     }
+    if (precioConfirmado !== undefined && typeof precioConfirmado !== "boolean") {
+      return res.status(400).json({ error: "precioConfirmado debe ser verdadero o falso" });
+    }
     await withTransaction(async (client) => {
-      const current = await client.query("SELECT id, total, precio_confirmado, fecha_ida, fecha_vuelta, viaje_id, viaje_vuelta_id FROM reservas WHERE id=$1 FOR UPDATE", [id]);
+      const current = await client.query(
+        "SELECT id, total, precio_confirmado, fecha_ida, fecha_vuelta, viaje_id, viaje_vuelta_id, estado_reserva FROM reservas WHERE id=$1 FOR UPDATE",
+        [id]
+      );
       if (!current.rowCount) {
         const error = new Error("Reserva no encontrada"); error.status = 404; throw error;
       }
-      const nextTotal = total === undefined ? current.rows[0].total : Number(total);
-      const nextConfirmed = precioConfirmado === undefined ? current.rows[0].precio_confirmado : Boolean(precioConfirmado);
+      const row = current.rows[0];
+      const transitions = {
+        solicitud: ["pendiente_confirmacion", "cancelada"],
+        pendiente_confirmacion: ["confirmada", "cancelada"],
+        confirmada: ["cancelada"],
+        cancelada: [],
+        finalizada: []
+      };
+      if (estado !== undefined && estado !== row.estado_reserva &&
+          !(transitions[row.estado_reserva] || []).includes(estado)) {
+        const error = new Error("La transición de estado no está permitida. Una reserva cancelada o finalizada no puede reabrirse."); error.status = 409; throw error;
+      }
+      const nextTotal = total === undefined ? row.total : Number(total);
+      const nextConfirmed = precioConfirmado === undefined ? row.precio_confirmado : precioConfirmado;
+      const priceChanged = total !== undefined && Number(total) !== Number(row.total);
+      if (priceChanged) {
+        const submittedPayment = await client.query(
+          "SELECT 1 FROM pagos WHERE reserva_id=$1 AND (estado='aprobado' OR (estado='pendiente_revision' AND enviado_en IS NOT NULL)) LIMIT 1",
+          [id]
+        );
+        if (submittedPayment.rowCount) {
+          const error = new Error("No se puede cambiar el precio después de recibir o aprobar un comprobante. Primero debe resolverse el pago."); error.status = 409; throw error;
+        }
+      }
       if (estado === "confirmada" && (!nextTotal || !nextConfirmed)) {
         const error = new Error("Para confirmar, primero cargá un precio aprobado y marcá precioConfirmado"); error.status = 409; throw error;
       }
       if (estado === "confirmada" &&
-          ((current.rows[0].fecha_ida && !current.rows[0].viaje_id) ||
-           (current.rows[0].fecha_vuelta && !current.rows[0].viaje_vuelta_id))) {
+          ((row.fecha_ida && !row.viaje_id) ||
+           (row.fecha_vuelta && !row.viaje_vuelta_id))) {
         const error = new Error("Todavía falta asignar una salida para cada tramo solicitado"); error.status = 409; throw error;
-      }
-      if (estado === "cancelada") {
-        const paid = await client.query("SELECT 1 FROM pagos WHERE reserva_id=$1 AND estado='aprobado' LIMIT 1", [id]);
-        if (paid.rowCount) {
-          const error = new Error("La reserva tiene un pago aprobado; antes de cancelarla debe registrarse la gestión del reintegro"); error.status = 409; throw error;
-        }
       }
       if (estado === "confirmada") {
         const expectedDeposit = Math.round(Number(nextTotal) * 20) / 100;
@@ -387,10 +409,42 @@ app.patch("/admin/reservas/:id", requireAuth, requireRole("admin"), requireCsrf,
           const error = new Error("No se puede confirmar: falta aprobar un comprobante por el importe exacto de la seña del 20%"); error.status = 409; throw error;
         }
       }
+      if (estado === "cancelada") {
+        const paid = await client.query("SELECT 1 FROM pagos WHERE reserva_id=$1 AND estado='aprobado' LIMIT 1", [id]);
+        if (paid.rowCount) {
+          const error = new Error("La reserva tiene un pago aprobado; antes de cancelarla debe registrarse la gestión del reintegro"); error.status = 409; throw error;
+        }
+        const rejected = await client.query(
+          `UPDATE pagos SET estado='rechazado', revisado_por=$2, revisado_en=NOW(),
+             motivo_revision='Reserva cancelada antes de aprobar el pago'
+           WHERE reserva_id=$1 AND estado='pendiente_revision'
+           RETURNING id`,
+          [id, req.auth.user.id]
+        );
+        await client.query(
+          `UPDATE pagos_invitaciones
+           SET usado_en=COALESCE(usado_en,NOW()), expira_en=LEAST(expira_en,NOW())
+           WHERE pago_id IN (SELECT id FROM pagos WHERE reserva_id=$1)`,
+          [id]
+        );
+        for (const payment of rejected.rows) {
+          await client.query(
+            "INSERT INTO pagos_eventos (pago_id, actor_usuario_id, accion, detalle) VALUES ($1,$2,'rechazado',$3::jsonb)",
+            [payment.id, req.auth.user.id, JSON.stringify({ motivo: "Reserva cancelada antes de aprobar el pago" })]
+          );
+        }
+      }
       await client.query(
         "UPDATE reservas SET estado_reserva=COALESCE($1, estado_reserva), total=COALESCE($2, total), precio_confirmado=COALESCE($3, precio_confirmado) WHERE id=$4",
-        [estado ?? null, total === undefined ? null : Number(total), precioConfirmado === undefined ? null : Boolean(precioConfirmado), id]
+        [estado ?? null, total === undefined ? null : Number(total), precioConfirmado === undefined ? null : precioConfirmado, id]
       );
+      if (priceChanged) {
+        const deposit = Math.round(Number(nextTotal) * 20) / 100;
+        await client.query(
+          "UPDATE pagos SET importe=$2 WHERE reserva_id=$1 AND estado='pendiente_revision' AND enviado_en IS NULL",
+          [id, deposit]
+        );
+      }
     });
     res.json({ ok: true });
   } catch (error) { next(error); }
