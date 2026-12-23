@@ -11,7 +11,7 @@ function positiveInteger(value, name) {
 
 function createRateLimiter(options = {}) {
   const authLimit = options.authLimit === undefined ? 12 : options.authLimit;
-  const generalLimit = options.generalLimit === undefined ? 90 : options.generalLimit;
+  const generalLimit = options.generalLimit === undefined ? 240 : options.generalLimit;
   const windowMs = options.windowMs === undefined ? DEFAULT_WINDOW_MS : options.windowMs;
   const maxEntries = options.maxEntries === undefined ? DEFAULT_MAX_ENTRIES : options.maxEntries;
   const now = options.now === undefined ? Date.now : options.now;
@@ -28,7 +28,7 @@ function createRateLimiter(options = {}) {
     const requestPath = typeof req.path === "string" ? req.path : "/";
     const isAuthPath = requestPath === "/auth" || requestPath.startsWith("/auth/");
     const clientIp = req.ip || (req.socket && req.socket.remoteAddress) || "unknown";
-    const key = String(clientIp) + ":" + (isAuthPath ? "auth" : requestPath);
+    const key = String(clientIp) + ":" + (isAuthPath ? "auth" : "general");
     const currentTime = now();
 
     let entry = store.get(key);
