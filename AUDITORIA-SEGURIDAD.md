@@ -501,3 +501,12 @@ Esta sección reemplaza los estados operativos y cifras de rama anteriores, que 
 - El control de arranque comprueba el rol `pc_staging_runtime`, falta de permiso `CREATE`, permisos de las tablas y secuencias, inventario exacto de migraciones y TLS desde la conexión de la aplicación. ORS se prueba sólo cuando existe una `ORS_API_KEY`; puede hacerse obligatorio con `STAGING_REQUIRE_ORS=true`.
 - Resultado de CI no equivale a prueba en Render: el workflow usa PostgreSQL efímero. Siguen sin verificar la conexión TLS desde Render a Neon, certificado/headers del proxy real, cookies en navegador, navegación real, credencial ORS y backup lógico.
 - GitHub `main` continúa en `7de6f529c7db1b2b6fc353992a407c6379882be1`; la rama candidata está 371 commits adelante y 0 detrás. No se fusionó ni modificó `main`.
+
+
+### Comprobación HTTP remota preparada — 23/12/2026
+
+- Se añadió `backend/staging-http-check.js` y el comando `npm run staging:http-check` para ejecutarlo desde un equipo confiable cuando el servicio Render exista.
+- Comprueba `/health` y cabeceras HTTP, desafío Basic Auth, carga de las ocho páginas HTML, enlaces y recursos locales encontrados en ellas, autorización de APIs admin/chofer, denegación de documentación/código interno y respuesta 503 de pagos online.
+- No crea reservas, usuarios, pagos ni comprobantes. Sólo hace GET de páginas/recursos y un POST sin efectos a `/crear-pago`, que debe quedar deshabilitado.
+- Se añadieron cinco pruebas de configuración del comprobador remoto. CI run [240](https://github.com/valdezorlando/puerta-costa/actions/runs/51256186808), commit `6def575d785cb4a428588bb5c1c1ce00ee80a3bf`: `success`; auditoría de dependencias: 0 vulnerabilidades; migraciones idempotentes; `npm run check` correcto; `npm test`: 50 aprobadas, 0 fallidas.
+- Esta prueba HTTP está preparada pero no ejecutada contra Render, porque la cuenta continúa suspendida por facturación. Después de que el servicio exista, sigue siendo obligatoria una revisión interactiva real de login, cookies, formularios, paneles, consentimiento, reseñas y comprobantes con datos ficticios.
