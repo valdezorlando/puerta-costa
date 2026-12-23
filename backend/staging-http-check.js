@@ -82,6 +82,12 @@ async function main(env = process.env, fetchImpl = globalThis.fetch) {
   assert(!healthResponse.headers.get("x-powered-by"), "Express no debe revelar X-Powered-By");
   results.push({ check: "health-and-security-headers", status: "PASS" });
 
+  const preview = await request("/", { auth: false });
+  assert(preview.status === 200, "La portada pública de demostración debe responder 200 sin Basic Auth");
+  assert((preview.headers.get("content-type") || "").includes("text/html"),
+    "La portada pública debe devolver HTML");
+  results.push({ check: "public-read-only-preview", status: "PASS" });
+
   const locked = await request("/admin.html", { auth: false });
   assert(locked.status === 401, "Una página protegida debe rechazar Basic Auth ausente");
   assert(/^Basic\s+/i.test(locked.headers.get("www-authenticate") || ""),
