@@ -33,7 +33,7 @@ test("frontend scripts avoid HTML injection sinks", () => {
     const source = fs.readFileSync(path.join(repositoryRoot, relativePath), "utf8");
     assert.doesNotMatch(
       source,
-      /\\b(?:innerHTML|outerHTML|insertAdjacentHTML|document\\.write)\\b/,
+      /\b(?:innerHTML|outerHTML|insertAdjacentHTML|document\.write)\b/,
       relativePath + " must render untrusted values with safe DOM APIs"
     );
   }
@@ -44,7 +44,7 @@ test("frontend pages avoid inline event-handler attributes", () => {
     const source = fs.readFileSync(path.join(repositoryRoot, relativePath), "utf8");
     assert.doesNotMatch(
       source,
-      /\\son[a-z]+\\s*=/i,
+      /\son[a-z]+\s*=/i,
       relativePath + " must register events from JavaScript"
     );
   }
