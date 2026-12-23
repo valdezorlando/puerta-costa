@@ -29,6 +29,14 @@ async function loadReservations() {
     cell(tr,[item.zona,item.destino,item.fechaIda,item.tipoContratacion].filter(Boolean).join(" → "));
     cell(tr,item.estado);
     cell(tr,item.total ? "$"+item.total : "A cotizar");
+    const actionCell=document.createElement("td");
+    if (item.estado === "finalizada") {
+      const invite=document.createElement("button");
+      invite.textContent="Crear invitación de opinión";
+      invite.onclick=async()=>{try{const result=await api("/admin/reservas/"+item.id+"/invitacion-resena",{method:"POST",body:"{}"});const link=document.createElement("a");link.href=result.invitacion;link.textContent="Abrir invitación";link.target="_blank";link.rel="noopener";actionCell.replaceChildren(link);status("Invitación creada. Compartila sólo con el pasajero de esta reserva.","success");}catch(e){status(e.message,"error");}};
+      actionCell.appendChild(invite);
+    } else { actionCell.textContent="Disponible al finalizar el viaje"; }
+    tr.appendChild(actionCell);
     body.appendChild(tr);
   }
   if (!rows.length) { const tr=document.createElement("tr"); cell(tr,"Todavía no hay solicitudes"); body.appendChild(tr); }
