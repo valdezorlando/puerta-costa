@@ -27,11 +27,10 @@ test("el límite de autenticación se comparte entre rutas /auth", () => {
   assert.equal(blocked.headers["retry-after"], "60");
 });
 
-test("las rutas generales mantienen contadores separados por IP y ruta", () => {
+test("las rutas generales comparten contador por IP y separan clientes", () => {
   const limiter = createRateLimiter({ generalLimit: 1 });
   assert.equal(request(limiter, { path: "/reservas" }).passed, true);
-  assert.equal(request(limiter, { path: "/reservas" }).statusCode, 429);
-  assert.equal(request(limiter, { path: "/disponibilidad" }).passed, true);
+  assert.equal(request(limiter, { path: "/disponibilidad" }).statusCode, 429);
   assert.equal(request(limiter, { ip: "192.0.2.11", path: "/reservas" }).passed, true);
 });
 
