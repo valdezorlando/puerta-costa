@@ -1,175 +1,24 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Puerta Costa - Chofer</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panel del chofer | Puerta Costa</title>
 <style>
-    body { font-family: Arial, sans-serif; background: #FDF6EC; margin: 0; padding: 15px; }
-    h1 { color: #4fa8a3; text-align: center; font-size: 20px; }
-    .parada { background: #fff; border-radius: 10px; padding: 15px; margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
-    .parada.recogido { opacity: 0.5; border-left: 6px solid #4fa8a3; }
-    .parada.pendiente { border-left: 6px solid #e74c3c; }
-    button { padding: 10px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; margin-top: 8px; margin-right: 6px; }
-    .btn-maps { background: #4285F4; color: #fff; }
-    .btn-recoger { background: #4fa8a3; color: #fff; }
-    .btn-viaje { background: #333; color: #fff; padding: 14px; width: 100%; font-size: 16px; margin-bottom: 15px; }
-    .btn-viaje.llegada { background: #2e8b57; }
-    #sin-viaje { text-align: center; color: #999; padding: 40px; }
+body{font-family:Arial,sans-serif;background:#f2f5f4;color:#23363b;margin:0;padding:18px}
+main{max-width:850px;margin:auto}section{background:white;padding:20px;border-radius:12px;margin:14px 0}
+input,button{font:inherit;padding:11px;border-radius:7px;border:1px solid #ccd5d5}
+button{background:#267b76;color:white;border:0;margin:4px;cursor:pointer}
+button:disabled{opacity:.5}label{display:block;margin:10px 0 5px}
+article{border:1px solid #e1e8e7;padding:14px;border-radius:9px;margin:12px 0}
+.muted{color:#617277}#panel[hidden],#login[hidden]{display:none}
 </style>
 </head>
-<body>
-
-<h1>Puerta Costa — Panel del Chofer</h1>
-<div id="contenido">Cargando...</div>
-
-<script>
-const params = new URLSearchParams(window.location.search);
-const AUTO = params.get("auto");
-const API = ""; // rutas relativas: funciona igual en local y en la nube
-
-let CONFIG = { telefonoAdmin: null };
-let ultimosDatos = null;
-let intervaloUbicacion = null;
-
-fetch(API + "/config").then(function(r) { return r.json(); }).then(function(data) { CONFIG = data; });
-
-function enviarUbicacion() {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(function(pos) {
-        fetch(API + "/ubicacion", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ auto: AUTO, lat: pos.coords.latitude, lng: pos.coords.longitude })
-        });
-    });
-}
-
-function actualizarSeguimiento(datos) {
-    const enCurso = (datos.viajeIda && datos.viajeIda.estado === "en_curso") ||
-                     (datos.viajeVuelta && datos.viajeVuelta.estado === "en_curso");
-
-    if (enCurso && !intervaloUbicacion) {
-        enviarUbicacion();
-        intervaloUbicacion = setInterval(enviarUbicacion, 20000);
-    } else if (!enCurso && intervaloUbicacion) {
-        clearInterval(intervaloUbicacion);
-        intervaloUbicacion = null;
-    }
-}
-
-function cargar() {
-    if (!AUTO) {
-        document.getElementById("contenido").innerHTML = "<p id='sin-viaje'>Abrí este link con ?auto=NUMERO (ej: chofer.html?auto=1)</p>";
-        return;
-    }
-    fetch(API + "/chofer/" + AUTO).then(function(r) { return r.json(); }).then(function(datos) {
-        ultimosDatos = datos;
-        renderizar(datos);
-    });
-}
-
-function renderizar(datos) {
-    actualizarSeguimiento(datos);
-
-    const cont = document.getElementById("contenido");
-    if (!datos.destino) {
-        cont.innerHTML = "<p id='sin-viaje'>No tenés viajes asignados por ahora.</p>";
-        return;
-    }
-
-    let html = "<p><strong>Destino:</strong> " + datos.destino + "</p>";
-
-    const ida = datos.viajeIda;
-    if (!ida || ida.estado === "no_iniciado") {
-        html += "<button class='btn-viaje' onclick='iniciarTramo(\"ida\")'>Iniciar viaje de ida</button>";
-    } else if (ida.estado === "en_curso") {
-        html += "<button class='btn-viaje llegada' onclick='marcarLlegada(\"ida\")'>Marcar llegada y avisar</button>";
-    } else {
-        html += "<p>✅ Viaje de ida finalizado.</p>";
-    }
-
-    html += "<h3>Paradas (orden de recogida)</h3>";
-    datos.reservas.forEach(function(r) {
-        const clase = r.estadoRecogida === "recogido" ? "recogido" : "pendiente";
-        html += "<div class='parada " + clase + "'>";
-        html += "<strong>" + r.nombrePasajero + "</strong> (" + r.tipoContratacion + ", butacas: " + r.butacasSeleccionadas.join(",") + ")";
-        if (r.mascota) html += " 🐾";
-        html += "<br>Recoger en: " + (r.direccionOrigen || "sin dirección");
-        if (r.direccionDestino) html += "<br>Llevar a: " + r.direccionDestino;
-        html += "<br>";
-        if (r.direccionOrigen) {
-            html += "<button class='btn-maps' onclick='abrirMaps(" + (r.latOrigen != null ? r.latOrigen : "null") + "," + (r.lngOrigen != null ? r.lngOrigen : "null") + ", \"" + encodeURIComponent(r.direccionOrigen) + "\")'>Ir a buscar (Maps)</button>";
-        }
-        if (r.direccionDestino) {
-            html += "<button class='btn-maps' onclick='abrirMaps(" + (r.latDestino != null ? r.latDestino : "null") + "," + (r.lngDestino != null ? r.lngDestino : "null") + ", \"" + encodeURIComponent(r.direccionDestino) + "\")'>Ir al destino (Maps)</button>";
-        }
-        if (r.estadoRecogida !== "recogido") {
-            html += "<button class='btn-recoger' onclick='marcarRecogido(" + r.id + ")'>Marcar recogido</button>";
-        }
-        html += "</div>";
-    });
-
-    if (datos.fechaVuelta) {
-        const vuelta = datos.viajeVuelta;
-        html += "<h3>Vuelta</h3>";
-        if (!vuelta || vuelta.estado === "no_iniciado") {
-            html += "<button class='btn-viaje' onclick='iniciarTramo(\"vuelta\")'>Iniciar viaje de vuelta</button>";
-        } else if (vuelta.estado === "en_curso") {
-            html += "<button class='btn-viaje llegada' onclick='marcarLlegada(\"vuelta\")'>Marcar llegada y avisar</button>";
-        } else {
-            html += "<p>✅ Viaje de vuelta finalizado.</p>";
-        }
-    }
-
-    document.getElementById("contenido").innerHTML = html;
-}
-
-function abrirMaps(lat, lng, direccionCodificada) {
-    if (lat && lng && lat !== "null" && lng !== "null") {
-        window.open("https://www.google.com/maps/dir/?api=1&destination=" + lat + "," + lng, "_blank");
-    } else {
-        window.open("https://www.google.com/maps/dir/?api=1&destination=" + direccionCodificada, "_blank");
-    }
-}
-
-function marcarRecogido(id) {
-    fetch(API + "/reservas/" + id + "/recoger", { method: "POST" }).then(cargar);
-}
-
-function iniciarTramo(tramo) {
-    if (!ultimosDatos) return;
-    fetch(API + "/viajes/iniciar", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ auto: AUTO, destino: ultimosDatos.destino, fechaIda: ultimosDatos.fechaIda, tramo: tramo })
-    }).then(cargar);
-}
-
-// Un solo click: marca la llegada Y abre WhatsApp para vos y para cada
-// pasajero que dejó su teléfono. Se arman los links ANTES del fetch para
-// que el navegador no bloquee las ventanas (necesitan el gesto del click).
-function marcarLlegada(tramo) {
-    if (!ultimosDatos) return;
-
-    if (CONFIG.telefonoAdmin) {
-        const msgAdmin = "Auto " + AUTO + " llegó a destino (" + ultimosDatos.destino + "), tramo: " + tramo + ".";
-        window.open("https://wa.me/" + CONFIG.telefonoAdmin + "?text=" + encodeURIComponent(msgAdmin), "_blank");
-    }
-
-    ultimosDatos.reservas.forEach(function(r) {
-        if (r.telefonoPasajero) {
-            const msgPasajero = "Hola " + r.nombrePasajero + "! Llegamos a destino. Gracias por viajar con Puerta Costa.";
-            window.open("https://wa.me/" + r.telefonoPasajero + "?text=" + encodeURIComponent(msgPasajero), "_blank");
-        }
-    });
-
-    fetch(API + "/viajes/finalizar", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ auto: AUTO, destino: ultimosDatos.destino, fechaIda: ultimosDatos.fechaIda, tramo: tramo })
-    }).then(cargar);
-}
-
-cargar();
-setInterval(cargar, 15000);
-</script>
-</body>
-</html>
+<body><main>
+<header><h1>Puerta Costa — Panel del chofer</h1><button id="salir" hidden>Cerrar sesión</button></header>
+<section id="login"><h2>Ingresar</h2><form id="form-login">
+<label for="usuario">Usuario</label><input id="usuario" autocomplete="username" required>
+<label for="clave">Contraseña</label><input id="clave" type="password" autocomplete="current-password" required>
+<button>Ingresar</button></form><p id="login-msg" role="status"></p></section>
+<div id="panel" hidden><section><h2>Mis salidas</h2><p class="muted">Sólo se muestran los vehículos que tenés asignados.</p><div id="salidas"></div><button id="ubicacion">Compartir mi ubicación</button></section></div>
+<p id="estado" role="status"></p>
+</main><script src="chofer.js"></script></body></html>
