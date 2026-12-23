@@ -46,6 +46,13 @@ if (!process.env.DATABASE_URL) {
     return date.toISOString().slice(0, 10);
   };
   const authHeaders = (csrf) => ({ "X-CSRF-Token": csrf });
+  const tokenFromFragment = (value) => {
+    const url = new URL(value);
+    assert.equal(url.search, "", "new invitation links must not place tokens in query strings");
+    const token = new URLSearchParams(url.hash.slice(1)).get("token");
+    assert.match(token || "", /^[A-Za-z0-9_-]{40,}$/);
+    return token;
+  };
 
   test("API HTTP: auth/CSRF, reserva, asignación, transferencia, viaje y reseñas", async () => {
     await new Promise((resolve) => { server = app.listen(0, "127.0.0.1", resolve); });
@@ -215,35 +222,38 @@ if (!process.env.DATABASE_URL) {
       assert.equal(payment.response.headers.get("referrer-policy"), "no-referrer");
       assert.equal(payment.data.importe, 20000);
       assert.equal(payment.data.alias, "envara2027");
-      const paymentToken = new URL(payment.data.enlace).searchParams.get("token");
-      const tokenPage = await fetch(base + "/pagar.html?token=" + encodeURIComponent(paymentToken), { headers: { Authorization: stagingAuthorization } });
+      const paymentToken = tokenFromFragment(payment.data.enlace);
+      const tokenPage = await fetch(base + "/pagar.html#token=" + encodeURIComponent(paymentToken), { headers: { Authorization: stagingAuthorization } });
       assert.equal(tokenPage.status, 200);
       assert.equal(tokenPage.headers.get("cache-control"), "private, no-store");
       assert.equal(tokenPage.headers.get("referrer-policy"), "no-referrer");
       const tokenPageHtml = await tokenPage.text();
       assert.match(tokenPageHtml, /name="referrer" content="no-referrer"/);
       for (const page of ["opinar.html", "recorrido.html"]) {
-        const tokenPageResponse = await fetch(base + "/" + page + "?token=" + encodeURIComponent(paymentToken), { headers: { Authorization: stagingAuthorization } });
+        const tokenPageResponse = await fetch(base + "/" + page + "#token=" + encodeURIComponent(paymentToken), { headers: { Authorization: stagingAuthorization } });
         assert.equal(tokenPageResponse.status, 200);
         assert.equal(tokenPageResponse.headers.get("cache-control"), "private, no-store");
         assert.equal(tokenPageResponse.headers.get("referrer-policy"), "no-referrer");
         assert.match(await tokenPageResponse.text(), /name="referrer" content="no-referrer"/);
       }
 
-      const invalidPaymentToken = await request("/pagos/detalle?token=short");
+      const invalidPaymentToken = await request("/pagos/detalle", { method: "POST", body: { token: "short" } });
       assert.equal(invalidPaymentToken.response.status, 410);
       assert.equal(invalidPaymentToken.response.headers.get("cache-control"), "no-store");
       assert.equal(invalidPaymentToken.response.headers.get("referrer-policy"), "no-referrer");
-      const invalidRouteToken = await request("/recorridos/consentimiento?token=" + "x".repeat(40));
+      const invalidRouteToken = await request("/recorridos/consentimiento/detalle", { method: "POST", body: { token: "x".repeat(40) } });
       assert.equal(invalidRouteToken.response.status, 410);
       assert.equal(invalidRouteToken.response.headers.get("cache-control"), "no-store");
       assert.equal(invalidRouteToken.response.headers.get("referrer-policy"), "no-referrer");
 
-      const details = await request("/pagos/detalle?token=" + encodeURIComponent(paymentToken));
+      const details = await request("/pagos/detalle", { method: "POST", body: { token: paymentToken } });
       assert.equal(details.response.status, 200);
       assert.equal(Number(details.data.importe), 20000);
       assert.equal(details.response.headers.get("cache-control"), "no-store");
       assert.equal(details.response.headers.get("referrer-policy"), "no-referrer");
+      // Los enlaces antiguos con query siguen funcionando durante la transición.
+      const legacyPaymentDetails = await request("/pagos/detalle?token=" + encodeURIComponent(paymentToken));
+      assert.equal(legacyPaymentDetails.response.status, 200);
 
       const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/XioAAAAASUVORK5CYII=", "base64");
       const uploaded = await request("/pagos/comprobante", {
@@ -329,7 +339,7 @@ if (!process.env.DATABASE_URL) {
         method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf), body: {}
       });
       assert.equal(invite.response.status, 201);
-      const reviewToken = new URL(invite.data.invitacion).searchParams.get("token");
+      const reviewToken = tokenFromFragment(invite.data.invitacion);
       const review = await request("/resenas", {
         method: "POST", body: { token: reviewToken, puntaje: 5, comentario: "Viaje puntual y muy bueno", nombrePublico: "Pasajero 5491100000015" }
       });
@@ -544,12 +554,14 @@ if (!process.env.DATABASE_URL) {
       assert.equal(dropOffer.response.status, 201);
       assert.equal(dropOffer.data.destinoSolicitado, "Mar del Plata");
       assert.equal(dropOffer.data.destinoAlternativo, "Mar de Cobo");
-      const dropToken = new URL(dropOffer.data.consentimientoUrl).searchParams.get("token");
-      const dropDetails = await request("/recorridos/consentimiento?token=" + encodeURIComponent(dropToken));
+      const dropToken = tokenFromFragment(dropOffer.data.consentimientoUrl);
+      const dropDetails = await request("/recorridos/consentimiento/detalle", { method: "POST", body: { token: dropToken } });
       assert.equal(dropDetails.response.status, 200);
       assert.equal(dropDetails.data.alternativaTipo, "descenso");
       assert.equal(dropDetails.data.destino, "Mar del Plata");
       assert.equal(dropDetails.data.destinoAlternativo, "Mar de Cobo");
+      const legacyDropDetails = await request("/recorridos/consentimiento?token=" + encodeURIComponent(dropToken));
+      assert.equal(legacyDropDetails.response.status, 200);
       const acceptDrop = await request("/recorridos/consentimiento", {
         method: "POST", body: { token: dropToken, aceptar: true }
       });
@@ -557,7 +569,7 @@ if (!process.env.DATABASE_URL) {
       assert.match(acceptDrop.data.mensaje, /responsabilidad/);
       assert.ok(acceptDrop.data.respondidaEn);
       assert.ok(Number.isFinite(Date.parse(acceptDrop.data.respondidaEn)));
-      const usedDropToken = await request("/recorridos/consentimiento?token=" + encodeURIComponent(dropToken));
+      const usedDropToken = await request("/recorridos/consentimiento/detalle", { method: "POST", body: { token: dropToken } });
       assert.equal(usedDropToken.response.status, 410);
       const wrongDropStop = await request("/admin/reservas/" + dropReservationId + "/asignacion", {
         method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf),
@@ -595,8 +607,8 @@ if (!process.env.DATABASE_URL) {
       assert.equal(evaluated.response.status, 201);
       assert.equal(evaluated.data.extraMinutes, 20);
       assert.equal(evaluated.data.requiresPassengerConsent, true);
-      const detourToken = new URL(evaluated.data.consentimientoUrl).searchParams.get("token");
-      const detourDetails = await request("/recorridos/consentimiento?token=" + encodeURIComponent(detourToken));
+      const detourToken = tokenFromFragment(evaluated.data.consentimientoUrl);
+      const detourDetails = await request("/recorridos/consentimiento/detalle", { method: "POST", body: { token: detourToken } });
       assert.equal(detourDetails.response.status, 200);
       assert.equal(detourDetails.data.estado, "pendiente");
       assert.equal(detourDetails.data.minutosExtra, 20);
@@ -627,8 +639,8 @@ if (!process.env.DATABASE_URL) {
         body: { viajeId: Number(directTrip.data.id), paradaId: Number(directStops.data.paradas[0].id) }
       });
       assert.equal(offerDirect.response.status, 201);
-      const directToken = new URL(offerDirect.data.consentimientoUrl).searchParams.get("token");
-      const directDetails = await request("/recorridos/consentimiento?token=" + encodeURIComponent(directToken));
+      const directToken = tokenFromFragment(offerDirect.data.consentimientoUrl);
+      const directDetails = await request("/recorridos/consentimiento/detalle", { method: "POST", body: { token: directToken } });
       assert.equal(directDetails.response.status, 200);
       assert.equal(directDetails.data.alternativaTipo, "directa");
       assert.equal(directDetails.data.destinoAlternativo, "Mar del Plata");
@@ -682,13 +694,13 @@ if (!process.env.DATABASE_URL) {
         method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf), body: {}
       });
       assert.equal(cancelPayment.response.status, 201);
-      const canceledPaymentToken = new URL(cancelPayment.data.enlace).searchParams.get("token");
+      const canceledPaymentToken = tokenFromFragment(cancelPayment.data.enlace);
       const canceledReservation = await request("/admin/reservas/" + cancelReservationId, {
         method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf),
         body: { estado: "cancelada" }
       });
       assert.equal(canceledReservation.response.status, 200);
-      const revokedPaymentLink = await request("/pagos/detalle?token=" + encodeURIComponent(canceledPaymentToken));
+      const revokedPaymentLink = await request("/pagos/detalle", { method: "POST", body: { token: canceledPaymentToken } });
       assert.equal(revokedPaymentLink.response.status, 410);
       const reopenCanceled = await request("/admin/reservas/" + cancelReservationId, {
         method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf),
