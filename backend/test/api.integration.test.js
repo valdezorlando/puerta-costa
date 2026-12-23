@@ -508,6 +508,8 @@ if (!process.env.DATABASE_URL) {
       });
       assert.equal(acceptDrop.response.status, 200);
       assert.match(acceptDrop.data.mensaje, /responsabilidad/);
+      assert.ok(acceptDrop.data.respondidaEn);
+      assert.ok(Number.isFinite(Date.parse(acceptDrop.data.respondidaEn)));
       const usedDropToken = await request("/recorridos/consentimiento?token=" + encodeURIComponent(dropToken));
       assert.equal(usedDropToken.response.status, 410);
       const wrongDropStop = await request("/admin/reservas/" + dropReservationId + "/asignacion", {
@@ -524,6 +526,8 @@ if (!process.env.DATABASE_URL) {
       const storedDrop = adminDropRow.data.find((row) => String(row.id) === String(dropReservationId));
       assert.equal(storedDrop.alternativaTipo, "descenso");
       assert.equal(String(storedDrop.paradaAlternativaId), String(dropStops.data.paradas[0].id));
+      assert.ok(storedDrop.desvioRespuestaEn);
+      assert.ok(Number.isFinite(Date.parse(storedDrop.desvioRespuestaEn)));
 
       const cancelDate = futureDate(50);
       const cancelTrip = await request("/admin/viajes", {
