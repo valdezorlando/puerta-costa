@@ -69,3 +69,9 @@ No exponer listados internos, identificadores de pasajeros, reservas, teléfonos
 
 ## Estado
 **Especificación definida; implementación pendiente.** No mostrar una sección ficticia ni afirmar que las reseñas ya están operativas hasta completar backend, panel y pruebas.
+
+## Estado de implementación — 22/12/2026
+
+La migración SQL 005 ya creó en Neon `migration-test` las tablas `resena_invitaciones`, `resenas` y `resenas_eventos`, con token hash único, una reseña por reserva, puntaje 1–5, estados de moderación, respuesta y registro de eventos. Un trigger de base exige que la reserva esté en estado `finalizada` al crear o cambiar la reserva asociada a una reseña.
+
+Esto es únicamente la capa de datos. Todavía faltan endpoints, emisión/consumo seguro de invitaciones, interfaz de moderación, protección por rol admin y pruebas de API. No presentar las reseñas como disponibles al público hasta completar esas partes.
