@@ -94,3 +94,8 @@ Se confirma que el backend SQLite actual debe ser sustituido por el backend Post
 ### Bloqueo técnico identificado
 
 El entorno de trabajo no pudo consultar el registro npm durante esta revisión. Por eso no se debe inventar ni editar manualmente el lockfile de `pg`. La sustitución del backend debe continuar cuando se pueda generar y verificar el lockfile con el gestor de paquetes; mientras tanto, no se cambia el punto de entrada de producción ni se deja una instalación inconsistente.
+
+
+## Avance técnico posterior — migración 005
+
+Se agregó `backend/migrations/005_payments_and_reviews.sql` en la rama de trabajo y se aplicó sólo en Neon `migration-test`. Verificación posterior: migraciones 001–005 registradas, tablas `pagos`, `resena_invitaciones`, `resenas`, `resenas_eventos` presentes y cero reservas de prueba persistidas. Neon `main` no se tocó. Esto no cierra los hallazgos de seguridad: backend SQLite sigue siendo el punto de entrada y aún no existen endpoints autenticados para pagos ni reseñas.
