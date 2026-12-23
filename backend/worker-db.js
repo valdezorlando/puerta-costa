@@ -54,7 +54,7 @@ function createWorkerDatabase({ Client, AsyncLocalStorage }) {
       } finally {
         if (context.client) {
           try {
-            await context.connectPromise;
+            if (context.connectPromise) await context.connectPromise.catch(() => {});
             await context.client.end();
           } catch (error) {
             console.error("No se pudo cerrar la conexión PostgreSQL de la solicitud:", error.message);
