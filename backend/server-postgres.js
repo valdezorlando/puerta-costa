@@ -309,12 +309,16 @@ app.get("/chofer/me", requireAuth, requireRole("chofer"), async (req, res, next)
   try {
     const result = await pool.query(
       `SELECT a.auto, v.id AS viaje_id, v.fecha_ida, v.tramo, v.estado,
-        COALESCE(json_agg(json_build_object('id', r.id, 'destino', r.destino,
-          'direccionDestino', r.direccion_destino, 'nombrePasajero', r.nombre_pasajero,
-          'estadoRecogida', r.estado_recogida)) FILTER (WHERE r.id IS NOT NULL), '[]'::json) AS reservas
+        COALESCE(json_agg(json_build_object('id', r.id,
+          'destino', COALESCE(p.localidad, r.destino),
+          'direccionDestino', COALESCE(p.direccion, r.direccion_destino),
+          'nombrePasajero', r.nombre_pasajero,
+          'estadoRecogida', CASE WHEN v.tramo='vuelta' THEN r.estado_recogida_vuelta ELSE r.estado_recogida END))
+          FILTER (WHERE r.id IS NOT NULL), '[]'::json) AS reservas
        FROM asignaciones_chofer a
        LEFT JOIN viajes v ON v.auto = a.auto
-       LEFT JOIN reservas r ON r.viaje_id = v.id
+       LEFT JOIN reservas r ON r.viaje_id = v.id OR r.viaje_vuelta_id = v.id
+       LEFT JOIN viaje_paradas p ON p.id = CASE WHEN r.viaje_vuelta_id = v.id THEN r.parada_vuelta_id ELSE r.parada_id END
        WHERE a.usuario_id = $1 AND a.activa = TRUE
        GROUP BY a.auto, v.id ORDER BY v.fecha_ida, v.tramo`,
       [req.auth.user.id]
@@ -463,7 +467,15 @@ app.post("/chofer/viajes/:id/estado", requireAuth, requireRole("chofer"), requir
         [estado, req.params.id]
       );
       if (estado === "finalizado") {
-        await client.query("UPDATE reservas SET estado_reserva='finalizada' WHERE viaje_id=$1 AND estado_reserva='confirmada'", [req.params.id]);
+        await client.query(
+          `UPDATE reservas r SET estado_reserva='finalizada'
+           WHERE r.estado_reserva='confirmada'
+             AND (r.viaje_id=$1 OR r.viaje_vuelta_id=$1)
+             AND (r.fecha_vuelta IS NULL OR r.viaje_vuelta_id IS NOT NULL)
+             AND (r.viaje_id IS NULL OR EXISTS (SELECT 1 FROM viajes vi WHERE vi.id=r.viaje_id AND vi.estado='finalizado'))
+             AND (r.viaje_vuelta_id IS NULL OR EXISTS (SELECT 1 FROM viajes vv WHERE vv.id=r.viaje_vuelta_id AND vv.estado='finalizado'))`,
+          [req.params.id]
+        );
       }
       return updated.rows[0];
     });
@@ -473,15 +485,22 @@ app.post("/chofer/viajes/:id/estado", requireAuth, requireRole("chofer"), requir
 
 app.post("/chofer/reservas/:id/recoger", requireAuth, requireRole("chofer"), requireCsrf, async (req, res, next) => {
   try {
+    const { viajeId } = req.body || {};
+    if (!Number.isSafeInteger(Number(viajeId)) || Number(viajeId) <= 0) {
+      return res.status(400).json({ error: "Falta identificar la salida" });
+    }
     const result = await pool.query(
-      `UPDATE reservas r SET estado_recogida='recogido', hora_recogida=NOW()::text
-       WHERE r.id=$1 AND EXISTS (
-         SELECT 1 FROM asignaciones_chofer a
-         WHERE a.usuario_id=$2 AND a.auto=r.auto AND a.activa=TRUE
-       ) RETURNING r.id, r.estado_recogida`,
-      [req.params.id, req.auth.user.id]
+      `UPDATE reservas r
+       SET estado_recogida=CASE WHEN v.tramo='ida' THEN 'recogido' ELSE r.estado_recogida END,
+           hora_recogida=CASE WHEN v.tramo='ida' THEN NOW()::text ELSE r.hora_recogida END,
+           estado_recogida_vuelta=CASE WHEN v.tramo='vuelta' THEN 'recogido' ELSE r.estado_recogida_vuelta END,
+           hora_recogida_vuelta=CASE WHEN v.tramo='vuelta' THEN NOW()::text ELSE r.hora_recogida_vuelta END
+       FROM viajes v JOIN asignaciones_chofer a ON a.auto=v.auto AND a.activa=TRUE AND a.usuario_id=$3
+       WHERE r.id=$1 AND v.id=$2 AND (r.viaje_id=v.id OR r.viaje_vuelta_id=v.id)
+       RETURNING r.id, r.estado_recogida, r.estado_recogida_vuelta`,
+      [req.params.id, viajeId, req.auth.user.id]
     );
-    if (!result.rowCount) return res.status(404).json({ error: "Reserva no encontrada o no asignada a este chofer" });
+    if (!result.rowCount) return res.status(404).json({ error: "Reserva no encontrada o no asignada a esta salida" });
     res.json(result.rows[0]);
   } catch (error) { next(error); }
 });
