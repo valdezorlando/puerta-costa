@@ -325,3 +325,8 @@ La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a a
 - El middleware agrega Cache-Control: no-store y Referrer-Policy: no-referrer en lecturas y escrituras de las rutas /auth/, /admin/, /chofer/, /pagos/, /recorridos/ y /reservas/.
 - Esto cierra el caso de respuestas GET privadas que antes podían depender del comportamiento de caché predeterminado del navegador/proxy.
 - La prueba HTTP ahora exige ambas cabeceras en endpoints admin y chofer que devuelven 401 sin sesión, y no-store en la sesión. La verificación debe repetirse también en llamadas autenticadas durante staging.
+### P2 — renderizado de respuestas mediante DOM seguro
+- app.js dejó de interpolar valores del formulario y respuestas del servidor dentro de innerHTML. Los resúmenes y mensajes de error/confirmación ahora se construyen con createElement, textContent y nodos de texto.
+- Se mantiene el contenido, orden de campos y mensajes del flujo de reserva; los valores externos se presentan como texto, no como HTML ejecutable.
+- Verificación: npm run check valida sintaxis; en staging completar una reserva válida y otra rechazada, comprobando que los mensajes se muestren y que una cadena HTML recibida como error se vea como texto literal. La revisión estática debe confirmar que app.js no conserva innerHTML para esos mensajes.
+- Se amplió el filtro paths del workflow para que los cambios en app.js, otros scripts frontend y estilos también disparen CI.
