@@ -57,3 +57,11 @@ test("toda mutación administrativa o de chofer exige protección CSRF", () => {
     assert.match(route.middleware, /requireCsrf/, route.method + " " + route.path);
   }
 });
+
+test("el limitador cubre los intentos Basic Auth antes del desafío del staging", () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "server-postgres.js"), "utf8");
+  const limiter = source.indexOf("app.use(rateLimiter)");
+  const basicAuth = source.indexOf('if (!stagingMode || req.path === "/health" || hasValidStagingAuthorization(req))');
+  assert.ok(limiter >= 0 && basicAuth > limiter);
+  assert.match(source, /failedStagingAuth/);
+});
