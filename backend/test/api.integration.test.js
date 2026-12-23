@@ -7,6 +7,20 @@ if (!process.env.DATABASE_URL) {
   test("HTTP integration suite requires a PostgreSQL DATABASE_URL", { skip: true }, () => {});
 } else {
   process.env.PUBLIC_BASE_URL ||= "https://puerta-costa.test";
+  process.env.ORS_API_KEY ||= "ci-only-mock-routing-key";
+  const nativeFetch = globalThis.fetch.bind(globalThis);
+  globalThis.fetch = async (input, options = {}) => {
+    const url = typeof input === "string" ? input : input && input.url;
+    if (url && url.startsWith("https://api.heigit.org/openrouteservice/v2/directions/driving-car")) {
+      const points = JSON.parse(options.body || "{}").coordinates || [];
+      const duration = points.length > 2 ? 3000 : 1800;
+      return new Response(JSON.stringify({ routes: [{ summary: { duration, distance: 45000 } }] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+    return nativeFetch(input, options);
+  };
   const { app } = require("../server-postgres");
   const { pool } = require("../db");
   let server;
@@ -528,6 +542,74 @@ if (!process.env.DATABASE_URL) {
       assert.equal(String(storedDrop.paradaAlternativaId), String(dropStops.data.paradas[0].id));
       assert.ok(storedDrop.desvioRespuestaEn);
       assert.ok(Number.isFinite(Date.parse(storedDrop.desvioRespuestaEn)));
+
+      const detourDate = futureDate(56);
+      const detourBooking = await request("/reservas", {
+        method: "POST",
+        body: { destino: "Mar del Plata", zona: "Constitución", tipoContratacion: "butaca",
+          cantidadButacas: 1, butacasSeleccionadas: ["asiento-3"], fechaIda: detourDate,
+          mascota: false, nombrePasajero: "Pasajero desvío CI", telefonoPasajero: "5491100000031" }
+      });
+      assert.equal(detourBooking.response.status, 201);
+      const detourReservationId = detourBooking.data.id;
+      const evaluated = await request("/admin/reservas/" + detourReservationId + "/evaluar-recorrido", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: {
+          originalCoordinates: [[-58.38, -34.60], [-56.86, -37.11]],
+          proposedCoordinates: [[-58.38, -34.60], [-57.55, -36.35], [-56.86, -37.11]]
+        }
+      });
+      assert.equal(evaluated.response.status, 201);
+      assert.equal(evaluated.data.extraMinutes, 20);
+      assert.equal(evaluated.data.requiresPassengerConsent, true);
+      const detourToken = new URL(evaluated.data.consentimientoUrl).searchParams.get("token");
+      const detourDetails = await request("/recorridos/consentimiento?token=" + encodeURIComponent(detourToken));
+      assert.equal(detourDetails.response.status, 200);
+      assert.equal(detourDetails.data.estado, "pendiente");
+      assert.equal(detourDetails.data.minutosExtra, 20);
+      const rejectDetour = await request("/recorridos/consentimiento", {
+        method: "POST", body: { token: detourToken, aceptar: false }
+      });
+      assert.equal(rejectDetour.response.status, 200);
+      assert.equal(rejectDetour.data.estado, "rechazado");
+      assert.ok(rejectDetour.data.respondidaEn);
+      const replayDetour = await request("/recorridos/consentimiento", {
+        method: "POST", body: { token: detourToken, aceptar: true }
+      });
+      assert.equal(replayDetour.response.status, 410);
+
+      const directDate = futureDate(85);
+      const directTrip = await request("/admin/viajes", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { auto: 1, fechaIda: directDate, tramo: "ida", destino: "Mar del Plata" }
+      });
+      assert.equal(directTrip.response.status, 201);
+      const directStops = await request("/admin/viajes/" + directTrip.data.id + "/paradas", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { paradas: [{ orden: 1, localidad: "Mar del Plata" }] }
+      });
+      assert.equal(directStops.response.status, 200);
+      const offerDirect = await request("/admin/reservas/" + detourReservationId + "/alternativa-directa", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { viajeId: Number(directTrip.data.id), paradaId: Number(directStops.data.paradas[0].id) }
+      });
+      assert.equal(offerDirect.response.status, 201);
+      const directToken = new URL(offerDirect.data.consentimientoUrl).searchParams.get("token");
+      const directDetails = await request("/recorridos/consentimiento?token=" + encodeURIComponent(directToken));
+      assert.equal(directDetails.response.status, 200);
+      assert.equal(directDetails.data.alternativaTipo, "directa");
+      assert.equal(directDetails.data.destinoAlternativo, "Mar del Plata");
+      const acceptDirect = await request("/recorridos/consentimiento", {
+        method: "POST", body: { token: directToken, aceptar: true }
+      });
+      assert.equal(acceptDirect.response.status, 200);
+      assert.equal(acceptDirect.data.estado, "alternativa_confirmada");
+      assert.ok(acceptDirect.data.respondidaEn);
+      const assignDirect = await request("/admin/reservas/" + detourReservationId + "/asignacion", {
+        method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { viajeId: Number(directTrip.data.id), paradaId: Number(directStops.data.paradas[0].id), tramo: "ida" }
+      });
+      assert.equal(assignDirect.response.status, 200);
 
       const cancelDate = futureDate(50);
       const cancelTrip = await request("/admin/viajes", {
