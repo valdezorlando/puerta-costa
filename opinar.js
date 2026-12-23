@@ -3,6 +3,7 @@ const params = new URLSearchParams(window.location.search);
 const token = params.get("token");
 const form = document.getElementById("form-opinion");
 const message = document.getElementById("mensaje");
+if (token) window.history.replaceState({}, document.title, window.location.pathname);
 if (!token) {
   form.hidden = true;
   message.textContent = "El enlace de opinión no es válido. Contactá a Puerta Costa para solicitar uno nuevo.";
