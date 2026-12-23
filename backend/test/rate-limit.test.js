@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createRateLimiter } = require("../rate-limit");
 
-function request(limiter, { ip = "192.0.2.10", path = "/reservas", headers = {} } = {}) {
+function request(limiter, { ip = "192.0.2.10", path = "/reservas", headers: requestHeaders = {} } = {}) {
   const headers = {};
   let statusCode = 200;
   let body;
@@ -14,7 +14,7 @@ function request(limiter, { ip = "192.0.2.10", path = "/reservas", headers = {} 
     status(value) { statusCode = value; return this; },
     json(value) { body = value; return this; }
   };
-  limiter({ ip, path, headers }, response, () => { passed = true; });
+  limiter({ ip, path, headers: requestHeaders }, response, () => { passed = true; });
   return { headers, statusCode, body, passed };
 }
 
