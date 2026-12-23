@@ -343,6 +343,7 @@ app.get("/admin/reservas", requireAuth, requireRole("admin"), async (req, res, n
         desvio_estado AS "desvioEstado", fecha_alternativa_ofrecida AS "fechaAlternativaOfrecida",
         fecha_alternativa_confirmada AS "fechaAlternativaConfirmada", viaje_alternativo_id AS "viajeAlternativoId",
         alternativa_tipo AS "alternativaTipo", parada_alternativa_id AS "paradaAlternativaId",
+        (SELECT localidad FROM viaje_paradas WHERE id=reservas.parada_alternativa_id) AS "destinoAlternativo",
         desvio_revision_manual_motivo AS "desvioRevisionManualMotivo",
         auto_vuelta AS "autoVuelta", viaje_id AS "viajeId", viaje_vuelta_id AS "viajeVueltaId",
         estado_reserva AS estado, precio_confirmado AS "precioConfirmado"
