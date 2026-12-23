@@ -70,8 +70,56 @@ app.use((req, res, next) => {
 });
 
 app.use(express.json({ limit: "32kb" }));
-app.use((req, res, next) => req.path.startsWith("/backend/") ? res.sendStatus(404) : next());
-app.use(express.static(path.join(__dirname, ".."), {
+
+// Publicamos únicamente las páginas y recursos que forman parte del frontend.
+// Evita que documentación, migraciones, código del backend o archivos auxiliares
+// alojados en la raíz del repositorio se conviertan accidentalmente en recursos web.
+const PUBLIC_STATIC_FILES = new Set([
+  "/",
+  "/index.html",
+  "/admin.html",
+  "/bootstrap.html",
+  "/chofer.html",
+  "/opinar.html",
+  "/pagar.html",
+  "/privacidad.html",
+  "/recorrido.html",
+  "/admin.js",
+  "/app.js",
+  "/bootstrap.js",
+  "/chofer.js",
+  "/opinar.js",
+  "/pagar.js",
+  "/recorrido.js",
+  "/estilo.css",
+  "/favicon.png"
+]);
+
+function isAllowedPublicAsset(requestPath) {
+  let decodedPath;
+  try {
+    decodedPath = decodeURIComponent(requestPath);
+  } catch (_) {
+    return false;
+  }
+
+  if (
+    decodedPath.includes("\\0") ||
+    decodedPath.includes("\\\\") ||
+    path.posix.normalize(decodedPath) !== decodedPath
+  ) {
+    return false;
+  }
+
+  if (PUBLIC_STATIC_FILES.has(decodedPath)) return true;
+  if (!decodedPath.startsWith("/imagenes/")) return false;
+
+  const imagePath = decodedPath.slice("/imagenes/".length);
+  if (!imagePath || imagePath.includes("/")) return false;
+  return /\\.(?:avif|jpe?g|jfif|png|ico|webp|webmanifest)$/i.test(imagePath);
+}
+
+const publicFrontend = express.static(path.join(__dirname, ".."), {
   index: "index.html",
   dotfiles: "deny",
   setHeaders(res, filePath) {
@@ -80,7 +128,15 @@ app.use(express.static(path.join(__dirname, ".."), {
       res.setHeader("Referrer-Policy", "no-referrer");
     }
   }
-}));
+});
+
+app.use((req, res, next) => {
+  if (!["GET", "HEAD"].includes(req.method) || !isAllowedPublicAsset(req.path)) {
+    return next();
+  }
+  return publicFrontend(req, res, next);
+});
+
 app.use(cors({
   credentials: true,
   origin(origin, callback) {
