@@ -207,3 +207,30 @@ Esta reauditoría es estática y de lectura directa de GitHub/Neon; no constituy
 4. La tabla tarifaria definitiva y la configuración de publicación continúan sin confirmación operativa.
 
 La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a aprobación para producción.
+
+
+## Continuación de pruebas y correcciones — 23/12/2026
+
+### Corrección del panel de opiniones
+- Se detectó que el panel mostraba sólo reseñas pendientes y no ofrecía el flujo de respuesta pública, aunque la API ya lo soportaba.
+- Se agregó filtro por pendientes, publicadas, rechazadas, ocultas y todas; las opiniones publicadas ahora permiten publicar/actualizar una respuesta y ocultar la opinión. Las rechazadas u ocultas pueden volver a publicarse tras revisión.
+- El filtro recarga la lista al cambiar.
+- Commits: `847f55a` (panel JS), `82ceaa7` (filtro HTML), `22b8c2f` (recarga al filtrar).
+
+### Corrección de integridad al reactivar reservas canceladas
+- La inspección del trigger SQL mostró que liberar plazas al cancelar estaba bien, pero reactivar una reserva sólo cambiando `estado_reserva` no disparaba la validación de conflictos.
+- Se añadió migración `015_revalidate_cancelled_reservation_reactivation.sql`: el trigger ahora se ejecuta también al cambiar `estado_reserva`; una reserva cancelada no bloquea plazas, pero al reactivarla vuelve a validar ida y vuelta y exclusividad con bloqueo asesor transaccional.
+- Commit: `52c8dda`.
+- Migración aplicada sólo a Neon `migration-test`; Neon `main` permanece intacta.
+- Prueba SQL aislada en bloque con rollback: reactivación conflictiva en ida, vuelta y servicio exclusivo fue rechazada por el trigger. Se verificó que los seis registros ficticios de prueba no quedaron persistidos.
+
+### CI verificado
+- GitHub Actions run `51238100415` (run 80), commit `52c8dda`: finalizó `success`.
+- Node 22; `npm ci` correcto; comprobación de sintaxis correcta; 14 pruebas unitarias aprobadas, 0 fallidas.
+- Las 14 pruebas son unitarias de dominio y adaptador de rutas; no equivalen a pruebas HTTP integrales del servidor.
+
+### Estado de pruebas y publicación
+- Neon `migration-test`: migraciones 001–015 aplicadas; 15 tablas; cero reservas y cero usuarios administrativos al verificar.
+- Se probaron triggers de conflicto con datos sintéticos dentro de bloques que hicieron rollback; no quedaron filas de prueba.
+- Sigue sin estar disponible una URL/servicio de staging conectado a la API PostgreSQL, por lo que no se ha validado login, CSRF, endpoints HTTP, pagos y reseñas extremo a extremo contra un servidor desplegado.
+- El punto de entrada del backend sigue siendo SQLite; no se cambió a PostgreSQL ni se desplegó. No se activaron cobros ni se modificó DNS.
