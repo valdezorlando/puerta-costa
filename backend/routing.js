@@ -92,7 +92,7 @@ function createRoutingClient({
 }
 
 function getDetourConsentThreshold(value = process.env.DETOUR_CONSENT_THRESHOLD_MINUTES) {
-  if (typeof value !== "string" || !/^\\d+$/.test(value.trim())) return null;
+  if (typeof value !== "string" || !/^[0-9]+$/.test(value.trim())) return null;
   const minutes = Number(value);
   return Number.isInteger(minutes) && minutes >= 1 && minutes <= 240 ? minutes : null;
 }
