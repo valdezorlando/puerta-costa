@@ -234,3 +234,5 @@ La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a a
 - Se probaron triggers de conflicto con datos sintéticos dentro de bloques que hicieron rollback; no quedaron filas de prueba.
 - Sigue sin estar disponible una URL/servicio de staging conectado a la API PostgreSQL, por lo que no se ha validado login, CSRF, endpoints HTTP, pagos y reseñas extremo a extremo contra un servidor desplegado.
 - El punto de entrada del backend sigue siendo SQLite; no se cambió a PostgreSQL ni se desplegó. No se activaron cobros ni se modificó DNS.
+
+- La pantalla administrativa se amplió para permitir la comparación de recorrido actual/propuesto mediante dos listas JSON de coordenadas verificadas, llamando a `POST /admin/reservas/:id/evaluar-recorrido`. El enlace de consentimiento del pasajero queda visible tras actualizar el panel. La interfaz advierte que sólo deben pegarse coordenadas, sin nombres ni direcciones. Esto resuelve la ausencia del control operativo, pero no sustituye la verificación de coordenadas ni la prueba real con una clave ORS en staging.
