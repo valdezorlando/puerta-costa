@@ -98,9 +98,13 @@ jobs:
           PUBLIC_BASE_URL=https://puerta-costa.test
           ALLOWED_ORIGINS=https://puerta-costa.test
           EOF
-          npx --yes wrangler@4.177.0 dev --local --ip 127.0.0.1 --port 8787 --config ../wrangler.jsonc >/tmp/puerta-costa-worker-dev.log 2>&1 &
+          npx --yes wrangler@4.177.0 --version
+          nohup npx --yes wrangler@4.177.0 dev --local --ip 0.0.0.0 --port 8787 --config ../wrangler.jsonc >/tmp/puerta-costa-worker-dev.log 2>&1 </dev/null &
           WORKER_PID=$!
           trap 'kill "$WORKER_PID" 2>/dev/null || true; rm -f ../.dev.vars' EXIT
+          sleep 3
+          if ! kill -0 "$WORKER_PID" 2>/dev/null; then cat /tmp/puerta-costa-worker-dev.log; exit 1; fi
+          cat /tmp/puerta-costa-worker-dev.log
           READY=0
           for attempt in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:8787/health >/tmp/puerta-costa-health.json; then
