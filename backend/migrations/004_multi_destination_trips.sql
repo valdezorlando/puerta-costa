@@ -55,8 +55,9 @@ BEGIN
           AND NEW.tipo_contratacion = 'butaca'
           AND EXISTS (
             SELECT 1
-            FROM jsonb_array_elements_text(r.butacas_seleccionadas) AS asiento(id)
-            WHERE NEW.butacas_seleccionadas ? asiento.id
+            FROM jsonb_array_elements_text(r.butacas_seleccionadas) AS asiento_existente(id)
+            JOIN jsonb_array_elements_text(NEW.butacas_seleccionadas) AS asiento_nuevo(id)
+              ON asiento_existente.id = asiento_nuevo.id
           )
         )
       )
