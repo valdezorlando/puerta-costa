@@ -1,25 +1,8 @@
 import { env } from "cloudflare:workers";
 import { handleAsNodeRequest } from "cloudflare:node";
-function setRuntimeEnv(name, value) {
-  if (typeof value === "string" && value.length > 0) {
-    process.env[name] = value;
-  } else {
-    delete process.env[name];
-  }
-}
-
 if (process.env.PC_WORKERS_RUNTIME !== "1") {
   throw new Error("Wrangler debe definir PC_WORKERS_RUNTIME=1 para usar conexiones PostgreSQL por solicitud");
 }
-process.env.APP_STAGE = "staging";
-process.env.TRUST_PROXY = "true";
-setRuntimeEnv("STAGING_BASIC_USER", env.STAGING_BASIC_USER);
-setRuntimeEnv("STAGING_BASIC_PASSWORD", env.STAGING_BASIC_PASSWORD);
-setRuntimeEnv("ADMIN_BOOTSTRAP_TOKEN", env.ADMIN_BOOTSTRAP_TOKEN);
-setRuntimeEnv("PUBLIC_BASE_URL", env.PUBLIC_BASE_URL);
-setRuntimeEnv("ALLOWED_ORIGINS", env.ALLOWED_ORIGINS || env.PUBLIC_BASE_URL);
-setRuntimeEnv("ORS_API_KEY", env.ORS_API_KEY);
-setRuntimeEnv("DETOUR_CONSENT_THRESHOLD_MINUTES", env.DETOUR_CONSENT_THRESHOLD_MINUTES || "15");
 
 // Importaciones dinámicas locales: se evalúan después de preparar el entorno
 // y Wrangler puede empaquetar todo el backend CommonJS dentro del Worker.
