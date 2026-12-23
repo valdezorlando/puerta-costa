@@ -413,3 +413,10 @@ La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a a
 ### Robustez de cookie de sesión malformada
 - `readCookie` ahora trata un valor de cookie con percent-encoding inválido como ausencia de sesión, en vez de lanzar una excepción que terminaba como 500.
 - La prueba HTTP envía `pc_session=%ZZ` y exige 401. Una cookie rota no debe convertir una solicitud anónima en un error interno.
+## Gobierno de ramas — configuración manual necesaria
+
+- La lectura de GitHub del 23/12/2026 confirma que el repositorio es público, `main` es la rama predeterminada y no hay branch protection en `main` ni en `security/audit-hardening`; tampoco hay rulesets activos.
+- No se puede exigir revisión ni checks de CI mientras esa protección no esté configurada. Esto no cambia el código de la web, pero deja abierta la posibilidad de pushes directos o force-push por colaboradores con permisos.
+- Acción manual en Settings → Branches / Rules: proteger `main` y `security/audit-hardening`; exigir pull request antes de integrar; al menos una aprobación; invalidar aprobaciones obsoletas al cambiar commits; exigir el check de CI `lock-and-test`; bloquear force-push y borrado de ramas; no habilitar bypass salvo política explícita.
+- El workflow vive actualmente en la rama candidata. Para exigir su check en `main`, primero debe incorporarse el workflow de forma revisada a la rama base; no se recomienda fusionar automáticamente los 309+ commits de la rama candidata para lograrlo.
+- La conexión GitHub utilizada en esta sesión sólo permitió leer reglas y ramas, no activar branch protection. No se cambió la configuración del repositorio.
