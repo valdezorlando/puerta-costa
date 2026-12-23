@@ -311,6 +311,172 @@ app.get("/admin/ubicaciones", requireAuth, requireRole("admin"), async (req, res
   } catch (error) { next(error); }
 });
 
+
+app.post("/admin/choferes", requireAuth, requireRole("admin"), requireCsrf, async (req, res, next) => {
+  try {
+    const { username, password, auto } = req.body || {};
+    const vehicle = Number(auto);
+    if (typeof username !== "string" || !/^[a-zA-Z0-9_.-]{3,40}$/.test(username) ||
+        typeof password !== "string" || password.length < 12 || password.length > 200 ||
+        !Number.isInteger(vehicle) || vehicle < 1 || vehicle > 6) {
+      return res.status(400).json({ error: "Usuario, contraseña (mínimo 12 caracteres) o vehículo inválidos" });
+    }
+    const salt = crypto.randomBytes(16).toString("hex");
+    const hash = (await scrypt(password, salt, 64)).toString("hex");
+    const created = await withTransaction(async (client) => {
+      const user = await client.query(
+        "INSERT INTO usuarios (username, password_hash, password_salt, rol) VALUES ($1,$2,$3,'chofer') RETURNING id, username, rol",
+        [username, hash, salt]
+      );
+      await client.query("INSERT INTO asignaciones_chofer (usuario_id, auto, activa) VALUES ($1,$2,TRUE)", [user.rows[0].id, vehicle]);
+      return user.rows[0];
+    });
+    res.status(201).json({ user: created, auto: vehicle });
+  } catch (error) {
+    if (error.code === "23505") return res.status(409).json({ error: "El usuario o el vehículo ya tiene una asignación activa" });
+    next(error);
+  }
+});
+
+app.post("/admin/viajes", requireAuth, requireRole("admin"), requireCsrf, async (req, res, next) => {
+  try {
+    const { auto, fechaIda, tramo, destino } = req.body || {};
+    const vehicle = Number(auto);
+    if (!Number.isInteger(vehicle) || vehicle < 1 || vehicle > 6 ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(fechaIda || "") ||
+        !["ida", "vuelta"].includes(tramo) ||
+        typeof destino !== "string" || !destino.trim() || destino.length > 120) {
+      return res.status(400).json({ error: "Datos de salida inválidos" });
+    }
+    const result = await pool.query(
+      `INSERT INTO viajes (auto, fecha_ida, tramo, destino)
+       VALUES ($1,$2,$3,$4)
+       ON CONFLICT (auto, fecha_ida, tramo) DO UPDATE SET destino=EXCLUDED.destino
+       RETURNING id, auto, fecha_ida AS "fechaIda", tramo, destino, estado`,
+      [vehicle, fechaIda, tramo, destino.trim()]
+    );
+    res.status(201).json(result.rows[0]);
+  } catch (error) { next(error); }
+});
+
+app.post("/admin/viajes/:id/paradas", requireAuth, requireRole("admin"), requireCsrf, async (req, res, next) => {
+  try {
+    const stops = req.body && req.body.paradas;
+    if (!Array.isArray(stops) || stops.length < 1 || stops.length > 30) {
+      return res.status(400).json({ error: "Se requiere una lista de 1 a 30 paradas" });
+    }
+    for (const stop of stops) {
+      if (!stop || typeof stop.localidad !== "string" || !stop.localidad.trim() ||
+          !Number.isInteger(Number(stop.orden)) || Number(stop.orden) < 1 ||
+          (stop.lat != null && (!Number.isFinite(Number(stop.lat)) || Number(stop.lat) < -90 || Number(stop.lat) > 90)) ||
+          (stop.lng != null && (!Number.isFinite(Number(stop.lng)) || Number(stop.lng) < -180 || Number(stop.lng) > 180))) {
+        return res.status(400).json({ error: "Una de las paradas tiene datos inválidos" });
+      }
+    }
+    const result = await withTransaction(async (client) => {
+      const trip = await client.query("SELECT id FROM viajes WHERE id=$1 FOR UPDATE", [req.params.id]);
+      if (!trip.rowCount) { const error = new Error("Salida no encontrada"); error.status = 404; throw error; }
+      await client.query("DELETE FROM viaje_paradas WHERE viaje_id=$1", [req.params.id]);
+      const inserted = [];
+      for (const stop of [...stops].sort((a,b) => Number(a.orden)-Number(b.orden))) {
+        const row = await client.query(
+          `INSERT INTO viaje_paradas (viaje_id, orden, localidad, direccion, lat, lng)
+           VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, orden, localidad, direccion, lat, lng`,
+          [req.params.id, Number(stop.orden), stop.localidad.trim().slice(0,120),
+            typeof stop.direccion === "string" ? stop.direccion.trim().slice(0,300) : null,
+            stop.lat == null ? null : Number(stop.lat), stop.lng == null ? null : Number(stop.lng)]
+        );
+        inserted.push(row.rows[0]);
+      }
+      return inserted;
+    });
+    res.json({ paradas: result });
+  } catch (error) {
+    if (error.code === "23505") return res.status(409).json({ error: "Los números de orden de las paradas deben ser únicos" });
+    next(error);
+  }
+});
+
+app.patch("/admin/reservas/:id/asignacion", requireAuth, requireRole("admin"), requireCsrf, async (req, res, next) => {
+  try {
+    const { viajeId } = req.body || {};
+    if (!Number.isSafeInteger(Number(viajeId)) || Number(viajeId) <= 0) {
+      return res.status(400).json({ error: "Salida inválida" });
+    }
+    const result = await pool.query(
+      `UPDATE reservas r SET viaje_id=v.id, auto=v.auto, estado_reserva='pendiente_confirmacion'
+       FROM viajes v WHERE r.id=$1 AND v.id=$2
+       RETURNING r.id, r.auto, r.viaje_id, r.estado_reserva`,
+      [req.params.id, viajeId]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: "Reserva o salida no encontrada" });
+    res.json(result.rows[0]);
+  } catch (error) { next(error); }
+});
+
+app.post("/chofer/viajes/:id/estado", requireAuth, requireRole("chofer"), requireCsrf, async (req, res, next) => {
+  try {
+    const { estado } = req.body || {};
+    if (!["en_curso", "finalizado"].includes(estado)) return res.status(400).json({ error: "Estado inválido" });
+    const result = await withTransaction(async (client) => {
+      const trip = await client.query(
+        `SELECT v.id, v.auto FROM viajes v
+         JOIN asignaciones_chofer a ON a.auto=v.auto AND a.activa=TRUE AND a.usuario_id=$1
+         WHERE v.id=$2 FOR UPDATE OF v`,
+        [req.auth.user.id, req.params.id]
+      );
+      if (!trip.rowCount) { const error = new Error("Salida no asignada a este chofer"); error.status = 403; throw error; }
+      const updated = await client.query(
+        "UPDATE viajes SET estado=$1, hora_inicio=CASE WHEN $1='en_curso' THEN NOW()::text ELSE hora_inicio END, hora_fin=CASE WHEN $1='finalizado' THEN NOW()::text ELSE hora_fin END WHERE id=$2 RETURNING id, estado",
+        [estado, req.params.id]
+      );
+      if (estado === "finalizado") {
+        await client.query("UPDATE reservas SET estado_reserva='finalizada' WHERE viaje_id=$1 AND estado_reserva='confirmada'", [req.params.id]);
+      }
+      return updated.rows[0];
+    });
+    res.json(result);
+  } catch (error) { next(error); }
+});
+
+app.post("/chofer/reservas/:id/recoger", requireAuth, requireRole("chofer"), requireCsrf, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `UPDATE reservas r SET estado_recogida='recogido', hora_recogida=NOW()::text
+       WHERE r.id=$1 AND EXISTS (
+         SELECT 1 FROM asignaciones_chofer a
+         WHERE a.usuario_id=$2 AND a.auto=r.auto AND a.activa=TRUE
+       ) RETURNING r.id, r.estado_recogida`,
+      [req.params.id, req.auth.user.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: "Reserva no encontrada o no asignada a este chofer" });
+    res.json(result.rows[0]);
+  } catch (error) { next(error); }
+});
+
+app.post("/chofer/ubicacion", requireAuth, requireRole("chofer"), requireCsrf, async (req, res, next) => {
+  try {
+    const { lat, lng } = req.body || {};
+    if (!Number.isFinite(Number(lat)) || Number(lat) < -90 || Number(lat) > 90 ||
+        !Number.isFinite(Number(lng)) || Number(lng) < -180 || Number(lng) > 180) {
+      return res.status(400).json({ error: "Coordenadas inválidas" });
+    }
+    const assignments = await pool.query(
+      "SELECT auto FROM asignaciones_chofer WHERE usuario_id=$1 AND activa=TRUE",
+      [req.auth.user.id]
+    );
+    if (!assignments.rowCount) return res.status(403).json({ error: "No tenés un vehículo asignado" });
+    for (const assignment of assignments.rows) {
+      await pool.query(
+        `INSERT INTO ubicaciones (auto, lat, lng, actualizado) VALUES ($1,$2,$3,NOW()::text)
+         ON CONFLICT (auto) DO UPDATE SET lat=EXCLUDED.lat, lng=EXCLUDED.lng, actualizado=EXCLUDED.actualizado`,
+        [assignment.auto, Number(lat), Number(lng)]
+      );
+    }
+    res.json({ ok: true });
+  } catch (error) { next(error); }
+});
+
 // Los pagos quedan cerrados hasta completar la carga segura de comprobantes y la revisión humana.
 app.post("/crear-pago", (req, res) => res.status(503).json({
   error: "Mercado Pago está deshabilitado. El pago por transferencia se habilitará cuando esté listo el circuito seguro de comprobantes y aprobación."
