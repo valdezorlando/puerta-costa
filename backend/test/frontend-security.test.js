@@ -49,3 +49,18 @@ test("frontend pages avoid inline event-handler attributes", () => {
     );
   }
 });
+
+test("new invitation clients keep bearer tokens out of request URLs", () => {
+  const payment = fs.readFileSync(path.join(repositoryRoot, "pagar.js"), "utf8");
+  const review = fs.readFileSync(path.join(repositoryRoot, "opinar.js"), "utf8");
+  const route = fs.readFileSync(path.join(repositoryRoot, "recorrido.js"), "utf8");
+
+  for (const [name, source] of [["payment", payment], ["review", review], ["route", route]]) {
+    assert.match(source, /window\.location\.hash/, name + " must read new tokens from URL fragments");
+  }
+
+  assert.match(payment, /fetch\("\/pagos\/detalle",\s*\{\s*method:\s*"POST"/);
+  assert.match(route, /fetch\("\/recorridos\/consentimiento\/detalle",\s*\{\s*method:\s*"POST"/);
+  assert.doesNotMatch(payment, /fetch\("\/pagos\/detalle\?token=/);
+  assert.doesNotMatch(route, /fetch\("\/recorridos\/consentimiento\?token=/);
+});
