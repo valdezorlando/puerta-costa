@@ -55,3 +55,11 @@ Los archivos PDF, PNG y JPEG se guardan en la tabla privada `comprobantes` como 
 - Configuración de variables en el servicio de staging y pruebas de extremo a extremo.
 - Confirmación de dominio/orígenes HTTPS y aprobación de publicación.
 - Revisión final de credencial antigua de Mercado Pago antes de habilitar cualquier pago online.
+
+## Motor de rutas — pendiente de autorización
+
+No se envían coordenadas de pasajeros a ningún proveedor de rutas todavía. La alternativa gratuita que mejor encaja para evaluar es OpenRouteService Standard de HeiGIT: su plan Standard publica límites de 2.000 solicitudes de Directions por día y 40 por minuto, y el equipo de ORS ha indicado que el uso comercial está permitido dentro del Standard Plan. Los resultados están sujetos a CC-BY-SA 4.0 y requieren atribución visible.
+
+La integración futura debe usar el host vigente `api.heigit.org/openrouteservice/v2/directions`; el host anterior `api.openrouteservice.org` fue retirado en noviembre de 2026. La clave se guardará como `ORS_API_KEY` en el entorno del servidor, nunca en Git ni en el navegador. Sólo se enviarían coordenadas, nunca nombres ni teléfonos, y primero se debe actualizar la política de privacidad y obtener la aprobación del titular del proyecto.
+
+La alerta de recorrido extendido necesita un umbral aprobado en minutos. No inventar ni mostrar estimaciones hasta integrar el proveedor y probar las rutas de origen, recogida y destino.
