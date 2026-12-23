@@ -333,6 +333,88 @@ if (!process.env.DATABASE_URL) {
       });
       assert.equal(completeRoundTripPayment.response.status, 201);
       assert.equal(completeRoundTripPayment.data.importe, 18000);
+
+      const concurrencyDate = futureDate(42);
+      const concurrencyTrip = await request("/admin/viajes", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { auto: 4, fechaIda: concurrencyDate, tramo: "ida", destino: "Pinamar" }
+      });
+      assert.equal(concurrencyTrip.response.status, 201);
+      const concurrencyStops = await request("/admin/viajes/" + concurrencyTrip.data.id + "/paradas", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { paradas: [{ orden: 1, localidad: "Pinamar" }, { orden: 2, localidad: "Villa Gesell" }] }
+      });
+      assert.equal(concurrencyStops.response.status, 200);
+
+      const createSeatReservation = async (name, phone, destination, seat) => {
+        const createdSeat = await request("/reservas", {
+          method: "POST",
+          body: { destino: destination, zona: "Constitución", tipoContratacion: "butaca",
+            cantidadButacas: 1, butacasSeleccionadas: [seat], fechaIda: concurrencyDate,
+            mascota: false, nombrePasajero: name, telefonoPasajero: phone }
+        });
+        assert.equal(createdSeat.response.status, 201);
+        const reviewedSeat = await request("/admin/reservas/" + createdSeat.data.id + "/confirmar-recorrido-directo", {
+          method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+          body: { motivo: "Prueba automatizada de revisión de recorrido directo." }
+        });
+        assert.equal(reviewedSeat.response.status, 200);
+        return createdSeat.data.id;
+      };
+
+      const [parallelA, parallelB] = await Promise.all([
+        createSeatReservation("Pasajero paralelo A", "5491100000011", "Pinamar", "parallel-seat"),
+        createSeatReservation("Pasajero paralelo B", "5491100000012", "Pinamar", "parallel-seat")
+      ]);
+      const parallelAssignments = await Promise.all([parallelA, parallelB].map((id) =>
+        request("/admin/reservas/" + id + "/asignacion", {
+          method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf),
+          body: { viajeId: Number(concurrencyTrip.data.id), paradaId: Number(concurrencyStops.data.paradas[0].id), tramo: "ida" }
+        })
+      ));
+      const parallelStatuses = parallelAssignments.map((item) => item.response.status).sort((a,b) => a-b);
+      assert.deepEqual(parallelStatuses, [200, 409], "only one simultaneous booking may receive the same seat");
+      const winnerId = parallelAssignments[0].response.status === 200 ? parallelA : parallelB;
+      const waitingId = parallelAssignments[0].response.status === 409 ? parallelA : parallelB;
+
+      const canceled = await request("/admin/reservas/" + winnerId, {
+        method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf), body: { estado: "cancelada" }
+      });
+      assert.equal(canceled.response.status, 200);
+      const reassigned = await request("/admin/reservas/" + waitingId + "/asignacion", {
+        method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { viajeId: Number(concurrencyTrip.data.id), paradaId: Number(concurrencyStops.data.paradas[0].id), tramo: "ida" }
+      });
+      assert.equal(reassigned.response.status, 200);
+      const reactivation = await request("/admin/reservas/" + winnerId, {
+        method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf), body: { estado: "pendiente_confirmacion" }
+      });
+      assert.equal(reactivation.response.status, 409, "a cancelled booking cannot reclaim a seat already reassigned");
+
+      const exclusiveBooking = await request("/reservas", {
+        method: "POST",
+        body: { destino: "Pinamar", zona: "Constitución", tipoContratacion: "exclusivo",
+          cantidadButacas: 0, butacasSeleccionadas: [], fechaIda: concurrencyDate,
+          mascota: false, nombrePasajero: "Pasajero exclusivo CI", telefonoPasajero: "5491100000013" }
+      });
+      assert.equal(exclusiveBooking.response.status, 201);
+      const exclusiveReview = await request("/admin/reservas/" + exclusiveBooking.data.id + "/confirmar-recorrido-directo", {
+        method: "POST", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { motivo: "Prueba automatizada de recorrido exclusivo." }
+      });
+      assert.equal(exclusiveReview.response.status, 200);
+      const exclusiveConflict = await request("/admin/reservas/" + exclusiveBooking.data.id + "/asignacion", {
+        method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { viajeId: Number(concurrencyTrip.data.id), paradaId: Number(concurrencyStops.data.paradas[0].id), tramo: "ida" }
+      });
+      assert.equal(exclusiveConflict.response.status, 409);
+
+      const secondDestination = await createSeatReservation("Pasajero Villa Gesell CI", "5491100000014", "Villa Gesell", "villa-seat");
+      const otherStopAssignment = await request("/admin/reservas/" + secondDestination + "/asignacion", {
+        method: "PATCH", cookie: adminCookie, headers: authHeaders(adminCsrf),
+        body: { viajeId: Number(concurrencyTrip.data.id), paradaId: Number(concurrencyStops.data.paradas[1].id), tramo: "ida" }
+      });
+      assert.equal(otherStopAssignment.response.status, 200, "different destinations and seats may share the same multi-stop trip");
     } finally {
       await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
       await pool.end();
