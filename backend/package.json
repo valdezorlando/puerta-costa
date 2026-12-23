@@ -1,11 +1,11 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "Puerta Costa PostgreSQL: API segura, operaciones de flota, reseñas y validaciones",
+  "description": "Puerta Costa PostgreSQL: API, autenticación, operaciones y reseñas",
   "main": "index.js",
   "scripts": {
     "test": "node --test",
-    "check": "node --check server-postgres.js && node --check migrate.js && node --check domain.js && node --check ../admin.js && node --check ../chofer.js && node --check ../opinar.js && node --check ../app.js",
+    "check": "node --check server-postgres.js && node --check migrate.js && node --check domain.js && node --check ../admin.js && node --check ../chofer.js && node --check ../opinar.js && node --check ../app.js && node --check ../bootstrap.js",
     "migrate": "node migrate.js",
     "start:postgres": "node server-postgres.js"
   },
