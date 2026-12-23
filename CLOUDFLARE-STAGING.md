@@ -1,140 +1,60 @@
-# Cloudflare Workers — migración de staging sin costo fijo
+# Puerta Costa — staging Cloudflare + Neon
 
-Estado: **Worker de staging desplegado, aislado y todavía no habilitado para acceso externo**. El recurso Cloudflare `puerta-costa` ejecuta el commit `9eccc31dc4eb18c45bbe9399179610d82e740e6b` desde `cloudflare/zero-cost-staging`; el último deployment figura como exitoso (versión `2e7c7d58`) y con 0% de tráfico. `workers.dev` y Preview siguen apagados. Faltan los secretos de autenticación y `PUBLIC_BASE_URL`, por lo que el smoke test remoto no puede comenzar. No modifica `main`, no usa datos reales ni habilita pagos.
+Estado verificado: **desplegado, aislado y cerrado al acceso externo**. Este documento refleja la rama `cloudflare/zero-cost-staging` y no autoriza publicar producción.
 
-## Decisión de plataforma
+## Estado actual verificado (23-12-2026)
 
-Cloudflare Workers Free es una alternativa de costo fijo cero y permite uso comercial sujeto a sus términos y límites publicados. Límites vigentes consultados el 23-12-2026:
+- Repositorio: `valdezorlando/puerta-costa`.
+- Rama de staging: `cloudflare/zero-cost-staging`.
+- PR: [#1](https://github.com/valdezorlando/puerta-costa/pull/1), abierto, en borrador y sin fusionar.
+- Último commit: `30246f9d4b487c098903d6e993d273b4366769f3`.
+- Cloudflare Worker: `puerta-costa`; último deployment observado: versión `b19761ff`, estado exitoso, 49 segundos, 0% de tráfico.
+- GitHub Actions para el último commit: ejecución `51442162858`, conclusión `success`.
+- Hyperdrive: binding `HYPERDRIVE` conectado a `puerta-costa-staging`; Static Assets binding `ASSETS` presente.
+- Cloudflare variables observadas: `PUBLIC_BASE_URL`, `STAGING_BASIC_USER`, `APP_STAGE`, `DETOUR_CONSENT_THRESHOLD_MINUTES`, `NODE_ENV`, `PC_WORKERS_RUNTIME` y `TRUST_PROXY`.
+- **Bloqueo de seguridad:** `STAGING_BASIC_PASSWORD` y `ADMIN_BOOTSTRAP_TOKEN` existen como Variables de texto, no como Secrets cifrados. Deben eliminarse y recrearse como Secrets con valores nuevos. Nunca copiar sus valores a Git, logs o documentación.
+- `workers.dev` y Preview URLs: mantener desactivados hasta confirmar Secrets y Basic Auth. No hay dominio personalizado ni rutas de producción.
+- No se habilitó acceso externo ni se asignó tráfico.
 
-- 100.000 solicitudes por día para Workers Free.
-- 10 ms de CPU por invocación en Free.
-- 128 MB de memoria.
-- Hyperdrive está incluido en Free y limita a 100.000 consultas a base de datos por día.
-- Hyperdrive Free admite aproximadamente 20 conexiones al origen por configuración.
-- Al alcanzar los límites, las operaciones pueden fallar; no se debe asumir escalado ilimitado ni disponibilidad garantizada.
+## Neon staging
 
-Fuentes oficiales:
-- https://developers.cloudflare.com/workers/platform/limits/
-- https://developers.cloudflare.com/hyperdrive/platform/pricing/
-- https://developers.cloudflare.com/hyperdrive/platform/limits/
-- https://developers.cloudflare.com/workers/databases/third-party-integrations/neon/
-- https://developers.cloudflare.com/workers/tutorials/deploy-an-express-app/
+- Proyecto: `rough-leaf-64760282`.
+- Rama: `puerta-costa-staging` (`br-morning-brook-b6vxae6q`).
+- Base: `puerta_costa`.
+- 16 migraciones aplicadas y 15 tablas públicas.
+- Las tablas funcionales permanecen vacías; no se copiaron datos reales.
+- Consulta de solo lectura ejecutada como `pc_staging_runtime`: rol efectivo correcto, base `puerta_costa`, PostgreSQL 17.12.
+- El rol no es superusuario ni tiene CREATEDB, CREATEROLE, REPLICATION o BYPASSRLS; no puede crear objetos en la base.
+- `schema_migrations`: SELECT permitido; INSERT/UPDATE/DELETE denegados.
+- `pagos_eventos` y `resenas_eventos`: SELECT/INSERT permitidos; UPDATE/DELETE denegados.
+- La prueba anterior confirma permisos e identidad del rol en Neon. **No demuestra todavía TLS extremo a extremo desde Cloudflare Worker/Hyperdrive**.
 
-## Compatibilidad confirmada
+## Arquitectura y controles implementados
 
-- Cloudflare documenta Express sobre Workers mediante `nodejs_compat` y la integración HTTP de `cloudflare:node`; esta rama usa `handleAsNodeRequest` para envolver cada solicitud.
-- Cloudflare documenta la conexión a Neon mediante Hyperdrive.
-- La dependencia actual `pg` es 8.16.3, que cumple la versión mínima documentada por Cloudflare para Hyperdrive.
-- El backend conserva Express 5 y CommonJS; en Workers usa un adaptador `pg.Client` por solicitud con `AsyncLocalStorage` y Static Assets detrás de middleware. El pool tradicional se mantiene para ejecución Node.
+- Express 5 adaptado a Cloudflare Workers mediante `worker.mjs` y `handleAsNodeRequest`.
+- En Workers, `backend/worker-db.js` usa un `pg.Client` por solicitud, con aislamiento `AsyncLocalStorage`; Node conserva su pool habitual.
+- Hyperdrive apunta exclusivamente a la rama Neon de staging.
+- Static Assets se sirve detrás del middleware de autenticación y allowlist; backend, migraciones y documentación no deben publicarse.
+- Basic Auth debe proteger todas las páginas y APIs salvo `/health`; el control es fail-closed si faltan credenciales.
+- Mercado Pago y ORS permanecen deshabilitados.
+- La rama incluye pruebas automatizadas y `wrangler deploy --dry-run`; el workflow más reciente terminó correctamente.
 
-## Riesgos y verificaciones pendientes
+## Pasos pendientes antes de abrir staging
 
-1. **TLS extremo a extremo:** confirmar desde el Worker, a través de Hyperdrive, que la conexión a Neon usa TLS y la identidad `pc_staging_runtime`.
-2. **CPU en Workers Free:** medir bootstrap y login con scrypt bajo el límite de 10 ms; el éxito del simulador local no prueba el presupuesto CPU real.
-3. **Uploads:** comprobar un comprobante ficticio menor a 5 MiB, uso de memoria y revisión administrativa.
-4. **Servicios externos:** ORS permanece deshabilitado hasta disponer de una clave de staging y probar rutas con puntos públicos. Mercado Pago permanece deshabilitado.
-5. **Operación:** probar reservas, asignaciones, reseñas/moderación, CSRF, roles, cookies, cabeceras, rate limit, navegación y recuperación desde backup en una rama Neon desechable.
+1. En Cloudflare Workers & Pages → `puerta-costa` → Settings → Variables and Secrets, eliminar las Variables de texto `STAGING_BASIC_PASSWORD` y `ADMIN_BOOTSTRAP_TOKEN`.
+2. Crear ambas nuevamente como **Secret**, con valores aleatorios nuevos y distintos. No enviar los valores por chat.
+3. Confirmar `PUBLIC_BASE_URL` como Variable y `STAGING_BASIC_USER` como Variable.
+4. Verificar que `workers.dev` esté habilitado sólo para staging y que Preview URLs sigan apagadas.
+5. Desplegar nuevamente y comprobar sin credenciales que `/health` responde y que las demás rutas exigen Basic Auth.
+6. Ejecutar pruebas autenticadas de navegación, API, CSRF, cookies, cabeceras, rate limits, login/scrypt y conexión Hyperdrive a Neon. Confirmar TLS e identidad runtime desde el propio Worker.
+7. Crear el primer administrador mediante `/bootstrap.html` con el token de un solo uso; eliminar inmediatamente `ADMIN_BOOTSTRAP_TOKEN` del Worker y volver a desplegar.
+8. Probar reservas, asignaciones, consentimiento de desvíos, reseñas/moderación y comprobante ficticio. Probar backup/restauración sólo en una rama Neon desechable.
+9. Mantener ORS y Mercado Pago deshabilitados hasta disponer de credenciales de staging y pruebas específicas.
 
+## Límites de publicación
 
+No fusionar el PR, no modificar `main`, DNS, dominio propio ni producción. No habilitar pagos reales. El proyecto no debe declararse listo para entrega pública hasta completar las verificaciones remotas anteriores y una revisión humana final.
 
-## Arquitectura objetivo de staging
+## Costos
 
-- Worker Express adaptado con `cloudflare:node` / `handleAsNodeRequest`.
-- Static Assets con allowlist, sin servir el directorio backend.
-- Hyperdrive conectado exclusivamente a la rama Neon `puerta-costa-staging` y con rol de mínimo privilegio.
-- Variables y secretos configurados desde el panel Cloudflare, nunca en Git.
-- URL `workers.dev` HTTPS como `PUBLIC_BASE_URL` y origen exacto en `ALLOWED_ORIGINS`.
-- Ninguna conexión a Neon `main` ni a datos reales.
-- Sin dominio propio, DNS, producción, pagos reales ni merge hasta completar pruebas y revisión humana final.
-
-## Pruebas obligatorias antes de considerar staging listo
-
-- Build y ejecución local con Wrangler y compatibilidad Workers.
-- Pruebas de API: health, login, bootstrap de un solo uso, CSRF, roles admin/chofer, reservas, asignaciones, reseñas y moderación.
-- Navegación real de todas las páginas y recursos estáticos; confirmar que rutas internas y backend no se publican.
-- Verificación de TLS hacia Neon, identidad `pc_staging_runtime`, privilegios mínimos y esquema/migraciones.
-- Rate limit y Basic Auth; validar headers, cookies Secure, no-store y CSP en navegador.
-- Prueba ORS sólo con landmarks públicos y clave de staging.
-- Upload de comprobante ficticio de menos de 5 MiB y revisión administrativa.
-- Prueba de carga dentro de límites Free y comportamiento seguro al superar límites.
-- Backup lógico y restauración comprobada en una rama Neon desechable.
-
-## Situación actual
-
-- Worker: `puerta-costa` (nombre del recurso Cloudflare).
-- Repositorio y rama conectados: `valdezorlando/puerta-costa` / `cloudflare/zero-cost-staging`.
-- Último deployment: versión `2e7c7d58`, exitoso, commit `9eccc31dc4eb18c45bbe9399179610d82e740e6b`; tráfico asignado: 0%.
-- Hyperdrive: `puerta-costa-staging`, ID `cb13cde7552246aa9bd4f0e33c7610fc`, base `puerta_costa`, host Neon `ep-wispy-bread-b62nacdc.c-2.sa-east-1.aws.neon.tech`.
-- Neon staging: 16 migraciones aplicadas; rol runtime con LOGIN y sin superuser/CREATEDB/CREATEROLE/REPLICATION/BYPASSRLS ni CREATE sobre `public` o la base. `schema_migrations` es de solo lectura; `pagos_eventos` y `resenas_eventos` no permiten UPDATE/DELETE.
-- Las tablas funcionales están vacías: sin usuarios, reservas, viajes, reseñas, pagos ni comprobantes.
-- Variables de Cloudflare presentes: `APP_STAGE`, `DETOUR_CONSENT_THRESHOLD_MINUTES`, `NODE_ENV`, `PC_WORKERS_RUNTIME`, `STAGING_BASIC_USER`, `TRUST_PROXY`. Binding `HYPERDRIVE` presente.
-- **No hay secretos cifrados configurados**. Faltan `STAGING_BASIC_PASSWORD`, `ADMIN_BOOTSTRAP_TOKEN` y la variable `PUBLIC_BASE_URL`.
-- `workers.dev` y Preview URLs están desactivados. No hay dominios personalizados ni rutas de zona.
-
-La configuración de Hyperdrive existe, pero todavía no se ha ejecutado una solicitud real desde el Worker a Neon. La verificación directa del conector de Neon no sustituye la prueba TLS y de consulta desde Cloudflare.
-
-## Adaptador Worker incorporado en la rama
-
-La rama incluye el adaptador Worker y pasó las pruebas automatizadas y el simulador local de Workers; la validación remota con Hyperdrive sigue pendiente:
-
-- `worker.mjs` usa el servidor HTTP de Workers con `handleAsNodeRequest` y monta la app Express existente.
-- `backend/worker-db.js` crea un `pg.Client` por solicitud, con aislamiento mediante `AsyncLocalStorage`; las consultas y transacciones de una misma solicitud comparten cliente y éste se cierra al finalizar.
-- `backend/db.js` conserva el pool tradicional para Node y selecciona el adaptador por solicitud sólo cuando `PC_WORKERS_RUNTIME=1`.
-- El binding `ASSETS` sirve los archivos estáticos después de que Express aplique Basic Auth, cabeceras y allowlist. `.assetsignore` limita lo que se empaqueta; no se incluye el backend ni la documentación.
-- `wrangler.jsonc` enlaza el Hyperdrive ya creado. La configuración usa el entorno staging y no habilita Mercado Pago.
-
-### Configuración requerida en Cloudflare antes del primer acceso
-
-Configurar desde Workers > Settings > Variables and Secrets (no guardar secretos en Git):
-
-- Variable: `STAGING_BASIC_USER` (nombre de usuario de acceso al staging).
-- Secret: `STAGING_BASIC_PASSWORD` (mínimo 24 caracteres).
-- Secret: `ADMIN_BOOTSTRAP_TOKEN` (token aleatorio fuerte, para crear el primer administrador una sola vez).
-- Variable: `PUBLIC_BASE_URL` (URL HTTPS exacta `workers.dev` que entregue Cloudflare después del primer despliegue).
-- Variable opcional: `ALLOWED_ORIGINS` (orígenes HTTPS adicionales, separados por coma; el mismo origen se reconoce automáticamente).
-- Secret opcional: `ORS_API_KEY`; dejar sin configurar hasta que se pruebe el servicio de rutas.
-
-El Worker no debe exponerse públicamente hasta que Basic Auth esté configurado. El primer despliegue sólo puede ser staging y debe probarse antes de cualquier publicación o dominio.
-
-### Validación automatizada agregada
-
-El workflow ejecuta pruebas unitarias de aislamiento de conexiones y un `wrangler deploy --dry-run` para compilar el bundle sin desplegarlo. Esto no reemplaza el smoke test remoto contra Hyperdrive ni las pruebas reales de login, scrypt, reservas, pagos manuales, reseñas, assets y restauración.
-
-
-### Habilitación controlada pendiente
-
-La integración Git de Cloudflare ya desplegó el Worker desde la rama de staging. No hace falta ejecutar Wrangler ni crear otro Worker. El recurso existe, pero sus URLs públicas siguen desactivadas y el último deployment tiene 0% de tráfico.
-
-Antes de habilitar `workers.dev` se deben agregar desde Workers & Pages > `puerta-costa` > Settings > Variables and Secrets:
-
-- Secret `STAGING_BASIC_PASSWORD`: contraseña aleatoria de al menos 24 caracteres.
-- Secret `ADMIN_BOOTSTRAP_TOKEN`: token aleatorio fuerte y distinto.
-- Variable `PUBLIC_BASE_URL`: `https://puerta-costa.lapampayelombu-bac.workers.dev` (sin barra final).
-- `STAGING_BASIC_USER` ya está presente como variable de texto (`pc-staging`).
-- No configurar `ORS_API_KEY` por ahora; dejar Mercado Pago deshabilitado.
-
-Una vez guardados los dos secretos y `PUBLIC_BASE_URL`, habilitar `workers.dev` sólo para ejecutar pruebas de staging. Basic Auth debe proteger todas las páginas y APIs salvo `/health`. Crear el primer administrador en `/bootstrap.html` con el token de inicialización; después eliminar inmediatamente `ADMIN_BOOTSTRAP_TOKEN` del panel y volver a desplegar. Mantener Preview URLs apagadas.
-
-No fusionar el PR ni modificar DNS, dominio propio, pagos o producción durante este proceso.
-
-### Refuerzo aplicado en Neon staging (23-12-2026)
-
-En la rama aislada `puerta-costa-staging` se verificó que:
-- Las 16 migraciones del proyecto están aplicadas.
-- Las tablas funcionales están vacías; no se copiaron reservas, usuarios, viajes, reseñas, pagos ni comprobantes de prueba.
-- El rol `pc_staging_runtime` puede iniciar sesión, no es superusuario, no puede crear bases ni roles y no puede crear objetos en `public`.
-- Se retiraron a ese rol los permisos INSERT/UPDATE/DELETE de `schema_migrations`; conserva lectura para la verificación del arranque.
-- Se retiraron UPDATE/DELETE sobre `pagos_eventos` y `resenas_eventos`; conserva SELECT/INSERT para mantener los registros de auditoría append-only.
-
-La verificación de TLS real desde Cloudflare hacia Neon sigue pendiente del primer Worker con Hyperdrive. Una consulta directa ejecutada por el conector de administración no sustituye esa prueba de extremo a extremo.
-
-
-### Integración Git de Cloudflare (23-12-2026)
-
-- Worker existente: `puerta-costa` (nombre inmutable del recurso Cloudflare).
-- Repositorio conectado: `valdezorlando/puerta-costa`.
-- Rama de producción de la integración: `cloudflare/zero-cost-staging`.
-- Directorio raíz: `/`.
-- Build command: `npm --prefix backend ci --no-audit --no-fund` para instalar el lockfile y las dependencias reales del backend antes de empaquetar.
-- Deploy command: `npx wrangler deploy` (Wrangler se ejecuta una sola vez).
-- `workers_dev` y preview URLs permanecen desactivados en `wrangler.jsonc`; las URLs públicas del panel siguen apagadas hasta completar los secretos y el smoke test remoto.
+La configuración objetivo usa Cloudflare Workers Free y Neon staging existente. No agregar servicios pagos, saldo, tokens ni planes. Respetar los límites gratuitos de CPU, solicitudes, almacenamiento y conexiones; al alcanzar límites, fallar de forma segura.
