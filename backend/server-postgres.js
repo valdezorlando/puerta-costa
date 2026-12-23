@@ -611,7 +611,7 @@ app.post("/admin/reservas/:id/evaluar-recorrido", requireAuth, requireRole("admi
     if (!reservation.rowCount || ["cancelada", "finalizada"].includes(reservation.rows[0].estado_reserva)) {
       return res.status(409).json({ error: "La solicitud no está disponible para evaluar un recorrido" });
     }
-    const thresholdMinutes = getDetourConsentThreshold();
+    const thresholdMinutes = getDetourConsentThreshold(process.env.DETOUR_CONSENT_THRESHOLD_MINUTES);
     if (thresholdMinutes === null) {
       await pool.query("UPDATE reservas SET desvio_estado='revision_manual' WHERE id=$1", [req.params.id]);
       return res.status(503).json({
