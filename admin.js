@@ -48,7 +48,7 @@ function addAlternativeControl(root,item){
  const select=document.createElement("select");
  for(const choice of choices){const option=document.createElement("option");option.value=choice.trip.viajeId+"|"+choice.stop.id;option.textContent=choice.trip.fechaIda+" · Auto "+choice.trip.auto+" · salida #"+choice.trip.viajeId;select.appendChild(option);}
  const button=document.createElement("button");button.textContent="Ofrecer salida directa";
- button.onclick=async()=>{try{const parts=select.value.split("|");const result=await api("/admin/reservas/"+item.id+"/alternativa-directa",{method:"POST",body:JSON.stringify({viajeId:Number(parts[0]),paradaId:Number(parts[1])})});const link=document.createElement("a");link.href=result.consentimientoUrl;link.target="_blank";link.rel="noopener";link.textContent="Abrir confirmación del pasajero";root.appendChild(link);status("Alternativa ofrecida para "+result.salida.fecha_ida+". No se asigna hasta que el pasajero confirme.","success");await loadReservations();}catch(error){status(error.message,"error");}};
+ button.onclick=async()=>{try{const parts=select.value.split("|");const result=await api("/admin/reservas/"+item.id+"/alternativa-directa",{method:"POST",body:JSON.stringify({viajeId:Number(parts[0]),paradaId:Number(parts[1])})});const link=document.createElement("a");link.href=result.consentimientoUrl;link.target="_blank";link.rel="noopener";link.textContent="Abrir confirmación del pasajero";root.appendChild(link);status("Alternativa ofrecida para "+result.salida.fecha_ida+". No se asigna hasta que el pasajero confirme.","success");}catch(error){status(error.message,"error");}};
  root.appendChild(select);root.appendChild(button);
 }
 
