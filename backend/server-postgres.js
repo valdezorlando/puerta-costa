@@ -36,7 +36,16 @@ app.use((req, res, next) => {
 if (process.env.TRUST_PROXY === "true") app.set("trust proxy", 1);
 app.use(express.json({ limit: "32kb" }));
 app.use((req, res, next) => req.path.startsWith("/backend/") ? res.sendStatus(404) : next());
-app.use(express.static(path.join(__dirname, ".."), { index: "index.html", dotfiles: "deny" }));
+app.use(express.static(path.join(__dirname, ".."), {
+  index: "index.html",
+  dotfiles: "deny",
+  setHeaders(res, filePath) {
+    if (["pagar.html", "opinar.html", "recorrido.html"].includes(path.basename(filePath))) {
+      res.setHeader("Cache-Control", "private, no-store");
+      res.setHeader("Referrer-Policy", "no-referrer");
+    }
+  }
+}));
 app.use(cors({
   credentials: true,
   origin(origin, callback) {
