@@ -406,10 +406,11 @@ app.post("/admin/viajes", requireAuth, requireRole("admin"), requireCsrf, async 
     const result = await pool.query(
       `INSERT INTO viajes (auto, fecha_ida, tramo, destino)
        VALUES ($1,$2,$3,$4)
-       ON CONFLICT (auto, fecha_ida, tramo) DO UPDATE SET destino=EXCLUDED.destino
+       ON CONFLICT (auto, fecha_ida, tramo) DO UPDATE SET destino=EXCLUDED.destino WHERE viajes.estado='no_iniciado'
        RETURNING id, auto, fecha_ida AS "fechaIda", tramo, destino, estado`,
       [vehicle, fechaIda, tramo, destino.trim()]
     );
+    if (!result.rowCount) return res.status(409).json({ error: "La salida ya está iniciada o finalizada y no puede modificarse" });
     res.status(201).json(result.rows[0]);
   } catch (error) { next(error); }
 });
@@ -477,7 +478,7 @@ app.patch("/admin/reservas/:id/asignacion", requireAuth, requireRole("admin"), r
            parada_vuelta_id=CASE WHEN $3='vuelta' THEN p.id ELSE r.parada_vuelta_id END,
            estado_reserva='pendiente_confirmacion'
        FROM viajes v JOIN viaje_paradas p ON p.viaje_id=v.id AND p.id=$4
-       WHERE r.id=$1 AND v.id=$2
+       WHERE r.id=$1 AND v.id=$2 AND v.estado='no_iniciado'
          AND (( $3='ida' AND r.fecha_ida=v.fecha_ida AND lower(p.localidad)=lower(r.destino))
            OR ($3='vuelta' AND COALESCE(r.fecha_vuelta,r.fecha_ida)=v.fecha_ida AND lower(p.localidad)=lower(r.destino)))
        RETURNING r.id, r.auto, r.auto_vuelta, r.viaje_id, r.viaje_vuelta_id,
@@ -495,12 +496,15 @@ app.post("/chofer/viajes/:id/estado", requireAuth, requireRole("chofer"), requir
     if (!["en_curso", "finalizado"].includes(estado)) return res.status(400).json({ error: "Estado inválido" });
     const result = await withTransaction(async (client) => {
       const trip = await client.query(
-        `SELECT v.id, v.auto FROM viajes v
+        `SELECT v.id, v.auto, v.estado FROM viajes v
          JOIN asignaciones_chofer a ON a.auto=v.auto AND a.activa=TRUE AND a.usuario_id=$1
          WHERE v.id=$2 FOR UPDATE OF v`,
         [req.auth.user.id, req.params.id]
       );
       if (!trip.rowCount) { const error = new Error("Salida no asignada a este chofer"); error.status = 403; throw error; }
+      if ((estado === "en_curso" && trip.rows[0].estado !== "no_iniciado") || (estado === "finalizado" && trip.rows[0].estado !== "en_curso")) {
+        const error = new Error("Transición de estado no permitida para esta salida"); error.status = 409; throw error;
+      }
       const updated = await client.query(
         "UPDATE viajes SET estado=$1, hora_inicio=CASE WHEN $1='en_curso' THEN NOW()::text ELSE hora_inicio END, hora_fin=CASE WHEN $1='finalizado' THEN NOW()::text ELSE hora_fin END WHERE id=$2 RETURNING id, estado",
         [estado, req.params.id]
@@ -535,7 +539,7 @@ app.post("/chofer/reservas/:id/recoger", requireAuth, requireRole("chofer"), req
            estado_recogida_vuelta=CASE WHEN v.tramo='vuelta' THEN 'recogido' ELSE r.estado_recogida_vuelta END,
            hora_recogida_vuelta=CASE WHEN v.tramo='vuelta' THEN NOW()::text ELSE r.hora_recogida_vuelta END
        FROM viajes v JOIN asignaciones_chofer a ON a.auto=v.auto AND a.activa=TRUE AND a.usuario_id=$3
-       WHERE r.id=$1 AND v.id=$2 AND (r.viaje_id=v.id OR r.viaje_vuelta_id=v.id)
+       WHERE r.id=$1 AND v.id=$2 AND v.estado='en_curso' AND (r.viaje_id=v.id OR r.viaje_vuelta_id=v.id)
        RETURNING r.id, r.estado_recogida, r.estado_recogida_vuelta`,
       [req.params.id, viajeId, req.auth.user.id]
     );
