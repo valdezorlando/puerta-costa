@@ -246,8 +246,10 @@ app.get("/admin/reservas", requireAuth, requireRole("admin"), async (req, res, n
         butacas_seleccionadas AS "butacasSeleccionadas", fecha_ida AS "fechaIda",
         fecha_vuelta AS "fechaVuelta", mascota, total, nombre_pasajero AS "nombrePasajero",
         telefono_pasajero AS "telefonoPasajero", direccion_origen AS "direccionOrigen",
-        direccion_destino AS "direccionDestino", estado_reserva AS estado,
-        precio_confirmado AS "precioConfirmado"
+        direccion_destino AS "direccionDestino", lat_origen AS "latOrigen", lng_origen AS "lngOrigen",
+        lat_destino AS "latDestino", lng_destino AS "lngDestino",
+        auto_vuelta AS "autoVuelta", viaje_id AS "viajeId", viaje_vuelta_id AS "viajeVueltaId",
+        estado_reserva AS estado, precio_confirmado AS "precioConfirmado"
        FROM reservas ORDER BY creado_en DESC NULLS LAST LIMIT 500`
     );
     res.json(result.rows);
@@ -294,12 +296,13 @@ app.patch("/admin/reservas/:id", requireAuth, requireRole("admin"), requireCsrf,
 app.get("/admin/flota", requireAuth, requireRole("admin"), async (req, res, next) => {
   try {
     const result = await pool.query(
-      `SELECT v.auto, v.fecha_ida AS "fechaIda", v.tramo, v.estado,
-        COUNT(r.id)::int AS pasajeros,
-        COALESCE(json_agg(json_build_object('id', r.id, 'destino', r.destino, 'estado', r.estado_reserva))
-          FILTER (WHERE r.id IS NOT NULL), '[]'::json) AS reservas
-       FROM viajes v LEFT JOIN reservas r ON r.viaje_id = v.id
-       GROUP BY v.id ORDER BY v.fecha_ida, v.auto`
+      `SELECT v.id AS "viajeId", v.auto, v.fecha_ida AS "fechaIda", v.tramo, v.estado,
+        (SELECT COUNT(*)::int FROM reservas r WHERE r.viaje_id=v.id OR r.viaje_vuelta_id=v.id) AS pasajeros,
+        (SELECT COALESCE(json_agg(json_build_object('id', p.id, 'orden', p.orden, 'localidad', p.localidad, 'direccion', p.direccion)), '[]'::json)
+          FROM viaje_paradas p WHERE p.viaje_id=v.id) AS paradas,
+        (SELECT COALESCE(json_agg(json_build_object('id', r.id, 'destino', r.destino, 'estado', r.estado_reserva)), '[]'::json)
+          FROM reservas r WHERE r.viaje_id=v.id OR r.viaje_vuelta_id=v.id) AS reservas
+       FROM viajes v ORDER BY v.fecha_ida, v.auto`
     );
     res.json(result.rows);
   } catch (error) { next(error); }
