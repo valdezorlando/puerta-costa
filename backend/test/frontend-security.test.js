@@ -76,3 +76,15 @@ test("homepage displays only reviews approved by the administration", () => {
   assert.match(app, /review\.respuesta/);
   assert.match(app, /textContent\s*=\s*review\.comentario/);
 });
+
+
+test("reservation form requires explicit origin, destination, passenger name and trip mode", () => {
+  const homepage = fs.readFileSync(path.join(repositoryRoot, "index.html"), "utf8");
+  assert.match(homepage, /<select name="zona" id="zona" required>/);
+  assert.match(homepage, /<option value="" disabled selected>Elegí tu zona de origen<\/option>/);
+  assert.match(homepage, /<select name="destino" id="destino" required>/);
+  assert.match(homepage, /<option value="" disabled selected>Elegí tu destino<\/option>/);
+  assert.match(homepage, /id="nombre_pasajero" required/);
+  assert.match(homepage, /name="tipo_viaje" id="ida" value="ida" required/);
+  assert.match(homepage, /name="tipo_contratacion" id="butaca" value="butaca" required/);
+});
