@@ -81,7 +81,8 @@ async function loadReservations() {
     cell(tr,"#"+item.id);
     cell(tr,(item.nombrePasajero || "Pasajero")+" · "+(item.telefonoPasajero || ""));
     const extrasLabel=Object.entries(item.extras||{}).filter(([,enabled])=>enabled).map(([key])=>({reposera:"reposera",carpa:"carpa",heladerita:"heladerita",maletaAdicional:"maleta adicional"}[key])).join(", ");
-    cell(tr,[item.zona,item.destino,item.fechaIda,item.fechaVuelta,item.tipoContratacion,extrasLabel?("Extras: "+extrasLabel):null].filter(Boolean).join(" → "));
+    const destinationLabel=item.alternativaTipo==="descenso"&&item.fechaAlternativaConfirmada?item.destino+" (descenso aceptado en "+(item.destinoAlternativo||"parada alternativa")+")":item.destino;
+    cell(tr,[item.zona,destinationLabel,item.fechaIda,item.fechaVuelta,item.tipoContratacion,extrasLabel?("Extras: "+extrasLabel):null].filter(Boolean).join(" → "));
     cell(tr,item.estado);
     cell(tr,item.total ? "$"+item.total : "A cotizar");
     const actionCell=document.createElement("td");
@@ -91,7 +92,7 @@ async function loadReservations() {
       actionCell.appendChild(detour);
     }
     if(item.desvioEstado==="rechazado") {addAlternativeControl(actionCell,item);addAlternativeDropControl(actionCell,item);}
-    if(item.desvioEstado==="pendiente"||item.desvioEstado==="alternativa_ofrecida") {const wait=document.createElement("p");wait.textContent=item.desvioEstado==="pendiente"?"Esperando aceptación o rechazo del pasajero. No asignar todavía.":"Esperando confirmación de la salida directa por parte del pasajero. No asignar todavía.";actionCell.appendChild(wait);}
+    if(item.desvioEstado==="pendiente"||item.desvioEstado==="alternativa_ofrecida") {const wait=document.createElement("p");wait.textContent=item.desvioEstado==="pendiente"?"Esperando aceptación o rechazo del pasajero. No asignar todavía.":item.alternativaTipo==="descenso"?"Esperando aceptación del descenso alternativo. El pasajero debe organizar por su cuenta el tramo restante. No asignar todavía.":"Esperando confirmación de la salida directa por parte del pasajero. No asignar todavía.";actionCell.appendChild(wait);}
     if(item.desvioEstado==="revision_manual") {
       const wait=document.createElement("p");wait.textContent="Revisión manual obligatoria. Podés comparar los recorridos con ORS usando coordenadas verificadas. Pegá sólo puntos [longitud, latitud], nunca nombres ni direcciones.";actionCell.appendChild(wait);
       const original=document.createElement("textarea");original.rows=2;original.style.width="min(100%,520px)";original.placeholder='Recorrido actual: [[-58.38,-34.60],[-56.86,-37.11]]';original.setAttribute("aria-label","Coordenadas del recorrido actual en JSON");actionCell.appendChild(original);
