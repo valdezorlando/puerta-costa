@@ -29,14 +29,20 @@ function normalizeReservation(input) {
   const zona = text(input.zona, "Origen", 120);
   const nombrePasajero = text(input.nombrePasajero, "Nombre", 120);
   const telefonoPasajero = text(input.telefonoPasajero, "Teléfono", 40);
+  if (!/^[+0-9 ()-]{7,40}$/.test(telefonoPasajero)) throw new Error("Teléfono inválido");
   const tipoContratacion = input.tipoContratacion;
   if (!["butaca", "exclusivo"].includes(tipoContratacion)) {
     throw new Error("Modalidad de contratación inválida");
   }
   const fechaIda = input.fechaIda || null;
   const fechaVuelta = input.fechaVuelta || null;
+  if (!fechaIda && !fechaVuelta) throw new Error("Indicá al menos una fecha de viaje");
   if (fechaIda && !isIsoDate(fechaIda)) throw new Error("Fecha de ida inválida");
   if (fechaVuelta && !isIsoDate(fechaVuelta)) throw new Error("Fecha de vuelta inválida");
+  const todayArgentina = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
+  if ((fechaIda && fechaIda < todayArgentina) || (fechaVuelta && fechaVuelta < todayArgentina)) {
+    throw new Error("No se pueden solicitar fechas anteriores a hoy");
+  }
   if (fechaIda && fechaVuelta && fechaVuelta < fechaIda) {
     throw new Error("La fecha de vuelta no puede ser anterior a la ida");
   }
