@@ -145,9 +145,9 @@ jobs:
           curl -fsSI -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/opinar.html | tr -d '\r' | grep -qi 'referrer-policy: no-referrer'
           REVIEWS=$(curl -fsS -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/resenas)
           test "$REVIEWS" = "[]"
-          BOOTSTRAP_STATUS=$(curl -sS -o /tmp/puerta-costa-bootstrap.json -w '%{http_code}' -u "$BASIC_USER:$BASIC_PASSWORD" -H "Content-Type: application/json" -H "X-Bootstrap-Token: $BOOTSTRAP_TOKEN" -d "{\\"username\\":\\"ci-admin\\",\\"password\\":\\"$BOOTSTRAP_PASSWORD\\"}" http://127.0.0.1:8787/auth/bootstrap)
+          BOOTSTRAP_STATUS=$(curl -sS -o /tmp/puerta-costa-bootstrap.json -w '%{http_code}' -u "$BASIC_USER:$BASIC_PASSWORD" -H "Content-Type: application/json" -H "X-Bootstrap-Token: $BOOTSTRAP_TOKEN" -d "{\"username\":\"ci-admin\",\"password\":\"$BOOTSTRAP_PASSWORD\"}" http://127.0.0.1:8787/auth/bootstrap)
           test "$BOOTSTRAP_STATUS" = "201"
-          LOGIN_STATUS=$(curl -sS -o /tmp/puerta-costa-login.json -w '%{http_code}' -u "$BASIC_USER:$BASIC_PASSWORD" -H "Content-Type: application/json" -d "{\\"username\\":\\"ci-admin\\",\\"password\\":\\"$BOOTSTRAP_PASSWORD\\"}" http://127.0.0.1:8787/auth/login)
+          LOGIN_STATUS=$(curl -sS -o /tmp/puerta-costa-login.json -w '%{http_code}' -u "$BASIC_USER:$BASIC_PASSWORD" -H "Content-Type: application/json" -d "{\"username\":\"ci-admin\",\"password\":\"$BOOTSTRAP_PASSWORD\"}" http://127.0.0.1:8787/auth/login)
           test "$LOGIN_STATUS" = "200"
           grep -q '"rol":"admin"' /tmp/puerta-costa-login.json
           BACKEND_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/backend/server-postgres.js)
