@@ -8,6 +8,7 @@ const { promisify } = require("node:util");
 const { pool, withTransaction } = require("./db");
 const { normalizeReservation, isIsoDate } = require("./domain");
 const { createRoutingClient, validateCoordinates, getDetourConsentThreshold } = require("./routing");
+const { createRateLimiter } = require("./rate-limit");
 
 const scrypt = promisify(crypto.scrypt);
 // Salt efímero para que un usuario inexistente recorra el mismo costo aproximado
@@ -165,22 +166,8 @@ app.use(cors({
   }
 }));
 
-const limits = new Map();
-app.use((req, res, next) => {
-  const key = req.ip + ":" + (req.path.startsWith("/auth") ? "auth" : req.path);
-  const now = Date.now();
-  const entry = limits.get(key) || { start: now, count: 0 };
-  if (now - entry.start > 60_000) { entry.start = now; entry.count = 0; }
-  entry.count += 1;
-  limits.set(key, entry);
-  if (entry.count > (req.path.startsWith("/auth") ? 12 : 90)) {
-    return res.status(429).json({ error: "Demasiadas solicitudes. Intentá nuevamente en un minuto." });
-  }
-  if (limits.size > 5000) {
-    for (const [entryKey, value] of limits) if (now - value.start > 120_000) limits.delete(entryKey);
-  }
-  next();
-});
+const rateLimiter = createRateLimiter();
+app.use(rateLimiter);
 
 function sha256(value) {
   return crypto.createHash("sha256").update(value).digest("hex");
