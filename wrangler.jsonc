@@ -7,7 +7,7 @@
     "nodejs_compat",
     "nodejs_compat_populate_process_env"
   ],
-  "workers_dev": false,
+  "workers_dev": true,
   "preview_urls": false,
   "hyperdrive": [
     {
