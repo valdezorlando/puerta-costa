@@ -78,6 +78,23 @@ jobs:
         run: |
           npm run check
           npm test
+      - name: Prepare a clean database for Worker runtime smoke tests
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+          PGSSL: disable
+          NODE_ENV: test
+        run: |
+          node <<'NODE'
+          const { Client } = require("pg");
+          (async () => {
+            const client = new Client({ connectionString: process.env.DATABASE_URL });
+            await client.connect();
+            await client.query("CREATE DATABASE puerta_costa_worker_test");
+            await client.end();
+          })().catch(error => { console.error(error); process.exitCode = 1; });
+          NODE
+          DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/puerta_costa_worker_test PGSSL=disable NODE_ENV=test npm run migrate
       - name: Build Cloudflare Worker without deploying
         working-directory: backend
         run: npx --yes wrangler@latest deploy --dry-run --outdir /tmp/puerta-costa-worker-build --config ../wrangler.jsonc
@@ -92,7 +109,7 @@ jobs:
       - name: Runtime smoke test in local Workers simulator
         working-directory: backend
         env:
-          CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: postgresql://postgres:postgres@127.0.0.1:5432/puerta_costa_test
+          CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: postgresql://postgres:postgres@127.0.0.1:5432/puerta_costa_worker_test
         run: |
           BASIC_PASSWORD="worker-ci-stage-password-with-more-than-24-chars"
           BOOTSTRAP_TOKEN="worker-ci-bootstrap-token-never-use-outside-ci"
