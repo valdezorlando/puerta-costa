@@ -119,16 +119,16 @@
     <p>Completá el formulario para reservar tu viaje a la costa. Te contactaremos para confirmar los detalles.</p>
 
     <form action="">
-        <select name="zona" id="zona">
-            <option value="origen">origen</option>
+        <select name="zona" id="zona" required>
+            <option value="" disabled selected>Elegí tu zona de origen</option>
             <option value="capital federal">caba</option>
             <option value="zona norte">zona norte</option>
             <option value="zona sur">zona sur</option>
             <option value="zona oeste">zona oeste</option>
         </select>
 
-        <select name="destino" id="destino">
-            <option value="destino">destino</option>
+        <select name="destino" id="destino" required>
+            <option value="" disabled selected>Elegí tu destino</option>
             <optgroup label="Partido de la Costa">
                 <option value="San Clemente del Tuyú">San Clemente del Tuyú</option>
                 <option value="Las toninas">Las toninas</option>
@@ -149,7 +149,7 @@
             </optgroup>
         </select>
 
-        <input type="text" id="nombre_pasajero" placeholder="Tu nombre" style="width:100%;padding:10px;margin-bottom:10px;border-radius:6px;border:1px solid #ccc;box-sizing:border-box;">
+        <input type="text" id="nombre_pasajero" required maxlength="120" autocomplete="name" placeholder="Tu nombre" style="width:100%;padding:10px;margin-bottom:10px;border-radius:6px;border:1px solid #ccc;box-sizing:border-box;">
 
         <input type="tel" id="telefono_pasajero" placeholder="Tu WhatsApp (opcional, para avisarte cuando llegue el auto)" style="width:100%;padding:10px;margin-bottom:10px;border-radius:6px;border:1px solid #ccc;box-sizing:border-box;">
 
@@ -166,7 +166,7 @@
         <input type="hidden" id="lng_destino">
 
         <div class="radio">
-            <input type="radio" name="tipo_viaje" id="ida" value="ida">
+            <input type="radio" name="tipo_viaje" id="ida" value="ida" required>
             <label for="ida">ida</label>
         </div>
         <div class="radio">
@@ -179,7 +179,7 @@
         </div>
 
         <div class="radio">
-            <input type="radio" name="tipo_contratacion" id="butaca" value="butaca">
+            <input type="radio" name="tipo_contratacion" id="butaca" value="butaca" required>
             <label for="butaca">asiento compartido</label>
         </div>
         <div class="radio">
