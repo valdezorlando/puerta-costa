@@ -901,11 +901,11 @@ app.post("/admin/reservas/:id/alternativa-descenso", requireAuth, requireRole("a
          WHERE id=$5`,
         [trip.rows[0].id, trip.rows[0].fecha_ida, sha256(token), trip.rows[0].paradaId, req.params.id]
       );
-      return trip.rows[0];
+      return { ...trip.rows[0], destinoSolicitado: r.destino };
     });
     res.status(201).json({
       salida: offered,
-      destinoSolicitado: null,
+      destinoSolicitado: offered.destinoSolicitado,
       destinoAlternativo: offered.localidad,
       consentimientoUrl: baseUrl.replace(/\/$/, "") + "/recorrido.html?token=" + encodeURIComponent(token),
       mensaje: "Se ofreció una parada alternativa. No se asignará hasta que el pasajero acepte expresamente y comprenda que el tramo restante no está incluido ni garantizado."
