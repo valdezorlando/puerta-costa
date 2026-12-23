@@ -114,3 +114,8 @@ Se agregaron archivos candidatos sin reemplazar todavía el punto de entrada act
 GitHub Actions instaló `pg`, generó el lockfile consistente y ejecutó comprobación de sintaxis y 8 pruebas unitarias: 8 aprobadas, 0 fallidas. Las ejecuciones posteriores a los cambios de backend también finalizaron correctamente.
 
 Límites aún abiertos: el servidor SQLite sigue siendo `backend/index.js` y no se cambió el comando de inicio. El candidato PostgreSQL no fue conectado a una URL de base desde CI ni desplegado. La asignación todavía es operativa/manual: falta motor de rutas reales para comparar desvíos y calcular minutos adicionales; no se debe fingir una estimación. La carga segura de comprobantes de transferencia y su aprobación aún no tienen endpoints ni almacenamiento de archivos. La interfaz admin todavía requiere completar creación de salidas/asignaciones y la gestión de precios. No hay bootstrap de administrador ejecutado ni cuentas reales creadas.
+
+
+## Integridad de viajes ida/vuelta — migraciones 006–008
+
+Se añadieron asignaciones y paradas independientes para ida y vuelta, estados de recogida por tramo y un trigger que valida exclusividad/butacas en ambos tramos. En Neon `migration-test` constan las migraciones 001–008. Prueba específica: dos reservas con butacas diferentes para el mismo vehículo/fecha/tramo fueron aceptadas; una reserva con butaca repetida sólo en el vehículo de vuelta fue rechazada; datos de prueba eliminados. La tabla `reservas` quedó vacía. Neon `main` continúa sin modificaciones.
