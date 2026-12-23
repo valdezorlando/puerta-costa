@@ -89,10 +89,15 @@ async function main() {
     const appliedResult = await client.query(
       "SELECT version FROM schema_migrations ORDER BY version"
     );
+    assert(expectedMigrations.length > 0, "No se encontraron archivos de migración en backend/migrations");
     const appliedMigrations = new Set(appliedResult.rows.map((row) => row.version));
+    const expectedSet = new Set(expectedMigrations);
     const missingMigrations = expectedMigrations.filter((version) => !appliedMigrations.has(version));
+    const unexpectedMigrations = [...appliedMigrations].filter((version) => !expectedSet.has(version));
     assert(missingMigrations.length === 0,
       "Faltan migraciones aplicadas: " + missingMigrations.join(", "));
+    assert(unexpectedMigrations.length === 0,
+      "Hay migraciones aplicadas que no existen en este código: " + unexpectedMigrations.join(", "));
     results.push({
       check: "migrations",
       status: "PASS",
