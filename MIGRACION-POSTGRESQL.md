@@ -53,3 +53,10 @@ Aplicada y verificada únicamente en Neon `migration-test` (branch `br-autumn-st
 - trigger que impide crear/actualizar reseñas si el viaje asociado no está finalizado.
 
 Verificación: las cinco migraciones aparecen en `schema_migrations`, existen las cuatro tablas nuevas y `reservas` continúa con 0 filas. Neon `main` no fue modificada. La API y paneles para estos estados todavía no están implementados.
+
+
+## Migraciones 006 y 007 — tramos de ida/vuelta (22/12/2026)
+
+- `006_round_trip_assignments`: agrega vínculo separado a la salida de vuelta, vehículo de vuelta y parada de descenso para cada tramo.
+- `007_round_trip_pickups`: agrega estado/hora de recogida independiente para la vuelta.
+- Ambas aplicadas únicamente en Neon `migration-test`. Verificación: migraciones 001–007 registradas, seis columnas nuevas esperadas presentes y tabla `reservas` con cero filas.
