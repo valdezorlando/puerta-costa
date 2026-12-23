@@ -83,8 +83,8 @@ async function main() {
 
     const migrationDirectory = path.join(__dirname, "migrations");
     const expectedMigrations = fs.readdirSync(migrationDirectory)
-      .filter((name) => /^\\d+_.*\\.sql$/.test(name))
-      .map((name) => name.replace(/\\.sql$/, ""))
+      .filter((name) => /^\d+_.*\.sql$/.test(name))
+      .map((name) => name.replace(/\.sql$/, ""))
       .sort();
     const appliedResult = await client.query(
       "SELECT version FROM schema_migrations ORDER BY version"
