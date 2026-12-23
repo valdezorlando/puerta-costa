@@ -399,6 +399,13 @@ app.post("/admin/viajes/:id/paradas", requireAuth, requireRole("admin"), require
     const result = await withTransaction(async (client) => {
       const trip = await client.query("SELECT id FROM viajes WHERE id=$1 FOR UPDATE", [req.params.id]);
       if (!trip.rowCount) { const error = new Error("Salida no encontrada"); error.status = 404; throw error; }
+      const assigned = await client.query(
+        "SELECT 1 FROM reservas WHERE viaje_id=$1 OR viaje_vuelta_id=$1 LIMIT 1",
+        [req.params.id]
+      );
+      if (assigned.rowCount) {
+        const error = new Error("No se pueden reordenar paradas después de asignar pasajeros. Primero reasigná las reservas."); error.status = 409; throw error;
+      }
       await client.query("DELETE FROM viaje_paradas WHERE viaje_id=$1", [req.params.id]);
       const inserted = [];
       for (const stop of [...stops].sort((a,b) => Number(a.orden)-Number(b.orden))) {
