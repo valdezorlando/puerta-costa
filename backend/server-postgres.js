@@ -1098,6 +1098,9 @@ app.get("/pagos/detalle", async (req, res, next) => {
       [sha256(token)]
     );
     if (!result.rowCount) return res.status(410).json({ error: "El enlace de pago no es válido o venció" });
+    // El enlace funciona como credencial temporal: nunca almacenar su respuesta en cachés.
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Referrer-Policy", "no-referrer");
     res.json(result.rows[0]);
   } catch (error) { next(error); }
 });
