@@ -75,3 +75,23 @@ Antes de habilitar llamadas reales: actualizar la política de privacidad para i
 Cuando una salida del mismo día no llega al destino solicitado, administración puede proponer una parada alternativa sólo para solicitudes de ida sin vuelta contratada. El pasajero recibe el nombre del destino solicitado, la parada propuesta y un aviso de que el tramo restante queda fuera del servicio y no está garantizado por Puerta Costa. La asignación sólo se habilita después de su aceptación expresa y queda limitada a esa parada exacta. Si rechaza o el enlace vence, no se asigna.
 
 Esta opción no está habilitada para reservas ida/vuelta. No debe ofrecerse una parada insegura, no verificada o sin acceso público; la revisión de la parada y su idoneidad es responsabilidad operativa de administración. No se promete ni se sugiere transporte de continuación.
+
+## Limitador de solicitudes y proxy — condiciones de despliegue
+
+El servidor incluye un limitador en memoria por proceso y por combinación de IP/ruta. El límite actual es de 12 solicitudes por minuto para rutas `/auth` y 90 por minuto para el resto. Es una defensa básica, no un control distribuido: el contador se reinicia al reiniciar el proceso y el balanceo entre varias instancias puede repartir solicitudes. Antes de escalar horizontalmente o exponer el servicio con tráfico significativo, añadir un límite compartido en CDN/WAF o almacenamiento distribuido y probarlo con la topología real.
+
+En Render, configurar `TRUST_PROXY=true` para que Express confíe en el salto de proxy configurado en el código y pueda obtener la IP cliente correcta. No copiar esta opción a un despliegue directo o detrás de una cadena de proxies distinta sin revisar primero la topología; una configuración incorrecta puede hacer que todos los usuarios compartan IP o permitir suplantación de IP mediante encabezados reenviados.
+
+## Lista de configuración para un staging aislado en Render
+
+No crear el servicio conectado a producción. Usar una rama de Neon de prueba (`migration-test`) y un servicio independiente. Cargar los secretos directamente en el panel de Render; no copiarlos a Git, tickets ni conversaciones.
+
+1. Repositorio y rama: `valdezorlando/puerta-costa`, rama candidata `security/audit-hardening`; Root Directory: `backend`; runtime Node.js 22; Start Command: `npm start`.
+2. Variables no secretas: `NODE_ENV=production`, `APP_STAGE=staging`, `TRUST_PROXY=true`, `DETOUR_CONSENT_THRESHOLD_MINUTES=15`, `PUBLIC_BASE_URL` con la URL HTTPS del servicio de staging, y `ALLOWED_ORIGINS` con el origen HTTPS exacto del frontend, sin barra final.
+3. Secretos en el panel: `DATABASE_URL` de la rama de Neon de prueba; `STAGING_BASIC_USER`; `STAGING_BASIC_PASSWORD` de al menos 24 caracteres; `ADMIN_BOOTSTRAP_TOKEN` temporal, aleatorio y de un solo uso. Configurar `ORS_API_KEY` sólo cuando se vaya a probar ORS y esté aprobada la comunicación de coordenadas.
+4. Mantener `PGSSL` sin definir en staging. No configurar `PGSSL_REJECT_UNAUTHORIZED=false`. No cargar `MP_ACCESS_TOKEN`: Mercado Pago debe permanecer deshabilitado.
+5. Confirmar que `/health` responde sin filtrar secretos y que el resto del staging exige Basic Auth. Ejecutar migraciones, crear el primer administrador, retirar `ADMIN_BOOTSTRAP_TOKEN`, y validar login, CSRF/Origin, reservas, reseñas, pagos ficticios, consentimiento, comprobantes y cabeceras desde navegador.
+6. Ejecutar pruebas de TLS contra Neon, validar IP cliente/rate limit, backups y restauración. Registrar las violaciones CSP en navegador antes de cambiar Report-Only a enforce.
+
+La conexión actual de Render no muestra servicios para este proyecto. Este documento es una guía de configuración; no implica que el staging exista ni que alguna variable haya sido cargada.
+
