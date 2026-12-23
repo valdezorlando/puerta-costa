@@ -1,7 +1,7 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "Puerta Costa PostgreSQL: reservas, rutas, consentimiento de pasajeros, alternativas directas, pagos y reseñas",
+  "description": "Puerta Costa PostgreSQL: reservas, rutas, consentimiento de pasajeros, alternativas directas, revisión manual, pagos y reseñas",
   "main": "index.js",
   "scripts": {
     "test": "node --test",
