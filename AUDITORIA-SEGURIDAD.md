@@ -364,3 +364,20 @@ La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a a
 - Cinco pruebas nuevas validan que `sslmode=no-verify`, `ssl=0`, `PGSSL=disable` y `PGSSL_REJECT_UNAUTHORIZED=false` no pueden desactivar TLS fuera del entorno efímero de test; comprueban además CA privada y rechazo de URL inválida.
 - La suite sigue usando PostgreSQL efímero. La conexión a Neon real requiere el secreto `DATABASE_URL` cargado por el titular en el servicio de staging; no se ha expuesto ni trasladado desde la cuenta conectada.
 - `backend/CONFIGURACION-POSTGRESQL.md` quedó alineado con el comando de inicio PostgreSQL y la nueva política TLS.
+## Cierre de verificación de esta tanda — 23/12/2026
+
+- GitHub Actions run 184, commit `e0265211c46c291cf5433ff9c6fd55a1d67fe448`: `success`, incluyendo el workflow fijado por SHA y `persist-credentials: false`.
+- `npm audit --omit=dev --audit-level=high`: 0 vulnerabilidades.
+- `npm run check`: correcto.
+- `npm test`: 26 aprobadas, 0 fallidas, 0 canceladas y 0 omitidas.
+- Incluye pruebas de no exposición de ficheros internos y traversal codificado, cinco pruebas de downgrade TLS, ausencia de sinks DOM inseguros, y bloqueo del punto de entrada SQLite heredado.
+- Run 181 para los casos de traversal y runs 182/183 para el bloqueo del servidor antiguo también finalizaron `success`.
+- El workflow instala exclusivamente desde el lockfile, tiene permisos `contents: read`, usa acciones fijadas por SHA, prueba el commit que disparó el workflow y deshabilita la persistencia de credenciales de checkout.
+- Se creó el `.gitignore` real en la raíz para ignorar secretos locales, bases SQLite, uploads, logs, dependencias y claves/certificados privados. El árbol Git actual no contiene nombres de archivos `.env`, claves privadas o credenciales obvias; los scripts y páginas frontend revisados tampoco contienen tokens o claves hardcodeadas. Esto no sustituye un escaneo histórico de secretos de todos los commits.
+- CSP sigue en modo Report-Only: las violaciones se muestran en la consola del navegador; todavía no hay collector remoto ni bloqueo efectivo.
+
+### Estado final del candidato
+- Rama `security/audit-hardening`: 304 commits por delante de `main` y 0 detrás en la comparación verificada. No se hizo merge ni se abrió despliegue.
+- No hay servicios Render visibles en el workspace conectado. No se pudo ejecutar prueba HTTP contra staging ni comprobar certificado del dominio público, configuración real de Neon, DNS o variables secretas.
+- Todas las pruebas PostgreSQL reportadas arriba usan una base efímera creada por GitHub Actions. No certifican conectividad/TLS de Neon en vivo.
+- Mantener pagos online deshabilitados, no modificar DNS ni publicar hasta completar staging, prueba manual de navegador, backups/restauración, configuración de secretos y aprobación de despliegue.
