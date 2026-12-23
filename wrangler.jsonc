@@ -25,5 +25,6 @@
     "TRUST_PROXY": "true",
     "DETOUR_CONSENT_THRESHOLD_MINUTES": "15",
     "STAGING_BASIC_USER": "pc-staging"
-  }
+  },
+  "account_id": "bac4a1a0d5ebf74b9134fa6c659bade7"
 }
