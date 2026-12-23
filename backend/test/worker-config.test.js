@@ -39,9 +39,9 @@ test("static bundle is allowlisted and excludes backend and private project file
 });
 
 test("local Wrangler secrets and generated state are excluded from Git", () => {
-  assert.match(gitIgnore, /^\\.dev\\.vars$/m);
+  assert.match(gitIgnore, /^\.dev\.vars$/m);
   assert.match(gitIgnore, /^\\.dev\\.vars\\.\*$/m);
-  assert.match(gitIgnore, /^\\.wrangler\\/$/m);
+  assert.match(gitIgnore, /^\.wrangler\/$/m);
 });
 
 test("Worker binds request-scoped PostgreSQL and protected static assets", () => {
