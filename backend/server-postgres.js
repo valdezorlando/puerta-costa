@@ -198,6 +198,29 @@ app.post("/auth/logout", requireAuth, requireCsrf, async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+app.post("/auth/change-password", requireAuth, requireCsrf, async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.body || {};
+    if (typeof currentPassword !== "string" || typeof newPassword !== "string" ||
+        newPassword.length < 12 || newPassword.length > 200) {
+      return res.status(400).json({ error: "La nueva contraseña debe tener entre 12 y 200 caracteres" });
+    }
+    const result = await pool.query("SELECT password_hash, password_salt FROM usuarios WHERE id=$1 AND activo=TRUE", [req.auth.user.id]);
+    if (!result.rowCount) return res.status(401).json({ error: "Cuenta no disponible" });
+    const currentHash = (await scrypt(currentPassword, result.rows[0].password_salt, 64)).toString("hex");
+    if (!safeEqualText(currentHash, result.rows[0].password_hash)) {
+      return res.status(403).json({ error: "La contraseña actual es incorrecta" });
+    }
+    const salt = crypto.randomBytes(16).toString("hex");
+    const hash = (await scrypt(newPassword, salt, 64)).toString("hex");
+    await withTransaction(async (client) => {
+      await client.query("UPDATE usuarios SET password_hash=$1, password_salt=$2, actualizado_en=NOW() WHERE id=$3", [hash, salt, req.auth.user.id]);
+      await client.query("DELETE FROM sesiones WHERE usuario_id=$1 AND id<>$2", [req.auth.user.id, req.auth.session_id]);
+    });
+    res.json({ ok: true, mensaje: "Contraseña actualizada. Se cerraron las demás sesiones." });
+  } catch (error) { next(error); }
+});
+
 app.get("/disponibilidad", (req, res) => {
   res.json({
     requiereRevision: true,
