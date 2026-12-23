@@ -248,3 +248,22 @@ La ejecución CI valida sintaxis y lógica unitaria únicamente. No equivale a a
 - GitHub: `security/audit-hardening` continúa sin commits faltantes respecto de `main`, pero acumula 183 commits por delante. No se integró ni se modificó `main`.
 
 **Resultado:** las comprobaciones de sintaxis y unidad pasan, y se cerró una brecha de interfaz del flujo de rutas. El proyecto todavía no puede declararse terminado ni seguro para publicar: no se ha ejecutado una batería HTTP/E2E con la API viva, no hay servicio de staging, no se configuraron secretos/administrador inicial, no se validó ORS con una clave real ni se cargó una tarifa comercial definitiva. No habilitar producción, pagos ni dominio hasta completar esos puntos.
+
+
+## Pruebas HTTP integrales y endurecimiento de staging — 23/12/2026
+
+### CI reproducible con PostgreSQL efímero
+- El workflow `.github/workflows/postgres-prep.yml` ahora levanta PostgreSQL 17 efímero en GitHub Actions, instala desde `package-lock.json`, aplica las migraciones 001–015 y ejecuta `npm run check` y `npm test`.
+- La última ejecución verificada (run 103) terminó correctamente: **15 pruebas aprobadas, 0 fallidas, 0 omitidas**. El job incluye 14 pruebas unitarias de dominio/rutas y una prueba HTTP integral contra PostgreSQL real (efímero).
+- La prueba HTTP cubre autenticación/bootstrap, roles admin/chofer, CSRF, reserva pendiente, revisión manual de recorrido, asignación, precio, seña del 20%, página privada de pago, carga y descarga de comprobante, reuso de token, rechazo de Mercado Pago, inicio/finalización de viaje, invitación y moderación de reseñas.
+- También comprueba ida y vuelta con vehículos distintos, bloqueo de confirmación y pago cuando falta la vuelta, dos asignaciones simultáneas de la misma butaca (sólo una se acepta), liberación de asientos al cancelar, rechazo de reactivación conflictiva, conflictos de servicio exclusivo y destinos diferentes en una misma salida.
+- Los enlaces de pago, reseña y consentimiento eliminan el token de la barra de direcciones en el navegador; las páginas con credenciales temporales usan `no-store` y `no-referrer`. Los endpoints de pago/consentimiento envían esas cabeceras incluso para tokens inválidos. Los nombres públicos de reseñas también se filtran para ocultar teléfonos/correos.
+
+### Staging
+- Se añadió `APP_STAGE=staging` como modo de protección por HTTP Basic Auth. En staging, todos los recursos quedan protegidos salvo `/health`, que sólo devuelve estado técnico; el proceso no arranca si faltan usuario y contraseña de staging.
+- CI ejecuta la prueba HTTP con esa protección activada y comprueba que `/admin.html` no se sirve sin credenciales.
+- No se creó un servicio Render: la transferencia automática de la cadena secreta de Neon a Render fue bloqueada por la capa de seguridad de credenciales. No se expuso ni se escribió la cadena en Git o en registros. Render sigue sin servicios para Puerta Costa.
+- No se configuró `ORS_API_KEY`; las pruebas del adaptador usan respuestas simuladas y la API real permanece en revisión manual hasta configurar una clave. No se habilitó Mercado Pago.
+- Neon `migration-test` continúa como destino de pruebas; GitHub `main` y Neon `main` siguen intactas.
+
+**Conclusión:** la aplicación candidata supera las pruebas unitarias y HTTP automatizadas en un PostgreSQL limpio, pero no está publicada. El despliegue de staging requiere cargar manualmente la variable secreta `DATABASE_URL` de la rama `migration-test` en Render desde el panel del titular, además de confirmar la URL HTTPS del servicio para `PUBLIC_BASE_URL` y `ALLOWED_ORIGINS`. No se debe copiar esa contraseña a Git ni a mensajes públicos.
