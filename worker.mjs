@@ -20,7 +20,6 @@ if (!env.ASSETS || typeof env.ASSETS.fetch !== "function") {
 }
 
 process.env.PC_WORKERS_RUNTIME = "1";
-process.env.NODE_ENV = "production";
 process.env.APP_STAGE = "staging";
 process.env.TRUST_PROXY = "true";
 setRuntimeEnv("STAGING_BASIC_USER", env.STAGING_BASIC_USER);
