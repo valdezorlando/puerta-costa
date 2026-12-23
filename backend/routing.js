@@ -69,7 +69,7 @@ function createRoutingClient({
     }
   }
 
-  async function assessDetour(originalCoordinates, proposedCoordinates, thresholdMinutes = 15) {
+  async function assessDetour(originalCoordinates, proposedCoordinates, thresholdMinutes) {
     if (!Number.isFinite(thresholdMinutes) || thresholdMinutes < 1 || thresholdMinutes > 240) {
       throw new Error("Umbral de desvío inválido");
     }
@@ -91,4 +91,10 @@ function createRoutingClient({
   return { route, assessDetour };
 }
 
-module.exports = { createRoutingClient, validateCoordinates, DEFAULT_BASE_URL };
+function getDetourConsentThreshold(value = process.env.DETOUR_CONSENT_THRESHOLD_MINUTES) {
+  if (typeof value !== "string" || !/^\\d+$/.test(value.trim())) return null;
+  const minutes = Number(value);
+  return Number.isInteger(minutes) && minutes >= 1 && minutes <= 240 ? minutes : null;
+}
+
+module.exports = { createRoutingClient, validateCoordinates, getDetourConsentThreshold, DEFAULT_BASE_URL };
