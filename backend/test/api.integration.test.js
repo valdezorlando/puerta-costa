@@ -11,9 +11,12 @@ if (!process.env.DATABASE_URL) {
   const { pool } = require("../db");
   let server;
   let base;
+  const stagingAuthorization = "Basic " + Buffer.from(
+    process.env.STAGING_BASIC_USER + ":" + process.env.STAGING_BASIC_PASSWORD
+  ).toString("base64");
 
   const request = async (path, options = {}) => {
-    const headers = { ...(options.headers || {}) };
+    const headers = { Authorization: stagingAuthorization, ...(options.headers || {}) };
     if (options.cookie) headers.Cookie = options.cookie;
     if (options.body !== undefined && !Buffer.isBuffer(options.body)) headers["Content-Type"] = "application/json";
     const response = await fetch(base + path, {
@@ -34,6 +37,12 @@ if (!process.env.DATABASE_URL) {
     await new Promise((resolve) => { server = app.listen(0, "127.0.0.1", resolve); });
     base = "http://127.0.0.1:" + server.address().port;
     try {
+      const publicHealth = await fetch(base + "/health");
+      assert.equal(publicHealth.status, 200);
+      const lockedAdmin = await fetch(base + "/admin.html");
+      assert.equal(lockedAdmin.status, 401);
+      assert.match(lockedAdmin.headers.get("www-authenticate") || "", /^Basic realm=/);
+
       const health = await request("/health");
       assert.equal(health.response.status, 200);
       assert.equal(health.data.storage, "postgresql");
@@ -137,14 +146,14 @@ if (!process.env.DATABASE_URL) {
       assert.equal(payment.data.importe, 20000);
       assert.equal(payment.data.alias, "envara2027");
       const paymentToken = new URL(payment.data.enlace).searchParams.get("token");
-      const tokenPage = await fetch(base + "/pagar.html?token=" + encodeURIComponent(paymentToken));
+      const tokenPage = await fetch(base + "/pagar.html?token=" + encodeURIComponent(paymentToken), { headers: { Authorization: stagingAuthorization } });
       assert.equal(tokenPage.status, 200);
       assert.equal(tokenPage.headers.get("cache-control"), "private, no-store");
       assert.equal(tokenPage.headers.get("referrer-policy"), "no-referrer");
       const tokenPageHtml = await tokenPage.text();
       assert.match(tokenPageHtml, /name="referrer" content="no-referrer"/);
       for (const page of ["opinar.html", "recorrido.html"]) {
-        const tokenPageResponse = await fetch(base + "/" + page + "?token=" + encodeURIComponent(paymentToken));
+        const tokenPageResponse = await fetch(base + "/" + page + "?token=" + encodeURIComponent(paymentToken), { headers: { Authorization: stagingAuthorization } });
         assert.equal(tokenPageResponse.status, 200);
         assert.equal(tokenPageResponse.headers.get("cache-control"), "private, no-store");
         assert.equal(tokenPageResponse.headers.get("referrer-policy"), "no-referrer");
