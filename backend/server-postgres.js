@@ -300,7 +300,7 @@ app.patch("/admin/reservas/:id", requireAuth, requireRole("admin"), requireCsrf,
   try {
     const id = req.params.id;
     const { estado, total, precioConfirmado } = req.body || {};
-    const allowed = ["solicitud", "pendiente_confirmacion", "confirmada", "cancelada", "finalizada"];
+    const allowed = ["solicitud", "pendiente_confirmacion", "confirmada", "cancelada"];
     if (estado !== undefined && !allowed.includes(estado)) return res.status(400).json({ error: "Estado inválido" });
     if (total !== undefined && (!Number.isFinite(Number(total)) || Number(total) <= 0)) {
       return res.status(400).json({ error: "El precio debe ser mayor que cero" });
@@ -319,6 +319,12 @@ app.patch("/admin/reservas/:id", requireAuth, requireRole("admin"), requireCsrf,
           ((current.rows[0].fecha_ida && !current.rows[0].viaje_id) ||
            (current.rows[0].fecha_vuelta && !current.rows[0].viaje_vuelta_id))) {
         const error = new Error("Todavía falta asignar una salida para cada tramo solicitado"); error.status = 409; throw error;
+      }
+      if (estado === "cancelada") {
+        const paid = await client.query("SELECT 1 FROM pagos WHERE reserva_id=$1 AND estado='aprobado' LIMIT 1", [id]);
+        if (paid.rowCount) {
+          const error = new Error("La reserva tiene un pago aprobado; antes de cancelarla debe registrarse la gestión del reintegro"); error.status = 409; throw error;
+        }
       }
       if (estado === "confirmada") {
         const expectedDeposit = Math.round(Number(nextTotal) * 20) / 100;
