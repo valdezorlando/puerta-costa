@@ -89,4 +89,7 @@ jobs:
           npm test
       - name: Build Cloudflare Worker without deploying
         working-directory: backend
-        run: npx --yes wrangler@latest deploy --dry-run --config ../wrangler.jsonc
+        run: npx --yes wrangler@latest deploy --dry-run --outdir /tmp/puerta-costa-worker-build --config ../wrangler.jsonc
+      - name: Inspect built Worker and static assets
+        run: |
+          find /tmp/puerta-costa-worker-build -maxdepth 3 -type f -printf '%P %s bytes\\n' | sort
