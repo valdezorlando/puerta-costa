@@ -95,6 +95,21 @@ jobs:
           })().catch(error => { console.error(error); process.exitCode = 1; });
           NODE
           DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/puerta_costa_worker_test PGSSL=disable NODE_ENV=test npm run migrate
+          export PGPASSWORD=postgres
+          psql -h 127.0.0.1 -U postgres -d puerta_costa_worker_test -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE pc_staging_runtime LOGIN PASSWORD 'worker-ci-runtime-password-2026'
+            NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+          GRANT CONNECT ON DATABASE puerta_costa_worker_test TO pc_staging_runtime;
+          GRANT USAGE ON SCHEMA public TO pc_staging_runtime;
+          GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO pc_staging_runtime;
+          GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO pc_staging_runtime;
+          REVOKE INSERT, UPDATE, DELETE ON TABLE public.schema_migrations FROM pc_staging_runtime;
+          REVOKE UPDATE, DELETE ON TABLE public.pagos_eventos FROM pc_staging_runtime;
+          REVOKE UPDATE, DELETE ON TABLE public.resenas_eventos FROM pc_staging_runtime;
+          SQL
+          unset PGPASSWORD
+          RUNTIME_CREATE=$(PGPASSWORD=worker-ci-runtime-password-2026 psql -h 127.0.0.1 -U pc_staging_runtime -d puerta_costa_worker_test -Atqc "SELECT has_schema_privilege(current_user,'public','CREATE')")
+          test "$RUNTIME_CREATE" = "f"
       - name: Build Cloudflare Worker without deploying
         working-directory: backend
         run: npx --yes wrangler@latest deploy --dry-run --outdir /tmp/puerta-costa-worker-build --config ../wrangler.jsonc
@@ -109,7 +124,7 @@ jobs:
       - name: Runtime smoke test in local Workers simulator
         working-directory: backend
         env:
-          CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: postgresql://postgres:postgres@127.0.0.1:5432/puerta_costa_worker_test
+          CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: postgresql://pc_staging_runtime:worker-ci-runtime-password-2026@127.0.0.1:5432/puerta_costa_worker_test
         run: |
           BASIC_PASSWORD="worker-ci-stage-password-with-more-than-24-chars"
           BOOTSTRAP_TOKEN="worker-ci-bootstrap-token-never-use-outside-ci"
