@@ -155,7 +155,8 @@ jobs:
           grep -qi 'referrer-policy: no-referrer' /tmp/puerta-costa-opinar.headers
           REVIEWS=$(curl -fsS -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/resenas)
           echo "Public reviews response: $REVIEWS"
-          test "$REVIEWS" = "[]"
+          printf '%s' "$REVIEWS" > /tmp/puerta-costa-reviews.json
+          jq -e 'type == "array" and all(.[]; (.puntaje | type == "number") and .puntaje >= 1 and .puntaje <= 5 and (.comentario | type == "string"))' /tmp/puerta-costa-reviews.json >/dev/null
           BOOTSTRAP_STATUS=$(curl -sS -o /tmp/puerta-costa-bootstrap.json -w '%{http_code}' -u "$BASIC_USER:$BASIC_PASSWORD" -H "Content-Type: application/json" -H "X-Bootstrap-Token: $BOOTSTRAP_TOKEN" -d "{\"username\":\"ci-admin\",\"password\":\"$BOOTSTRAP_PASSWORD\"}" http://127.0.0.1:8787/auth/bootstrap)
           echo "Admin bootstrap status: $BOOTSTRAP_STATUS"
           test "$BOOTSTRAP_STATUS" = "201"
