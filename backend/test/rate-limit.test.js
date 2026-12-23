@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createRateLimiter } = require("../rate-limit");
 
-function request(limiter, { ip = "192.0.2.10", path = "/reservas" } = {}) {
+function request(limiter, { ip = "192.0.2.10", path = "/reservas", headers = {} } = {}) {
   const headers = {};
   let statusCode = 200;
   let body;
@@ -14,7 +14,7 @@ function request(limiter, { ip = "192.0.2.10", path = "/reservas" } = {}) {
     status(value) { statusCode = value; return this; },
     json(value) { body = value; return this; }
   };
-  limiter({ ip, path }, response, () => { passed = true; });
+  limiter({ ip, path, headers }, response, () => { passed = true; });
   return { headers, statusCode, body, passed };
 }
 
@@ -62,4 +62,19 @@ test("rechaza configuración inválida", () => {
   assert.throws(() => createRateLimiter({ maxEntries: 0 }), /maxEntries/);
   assert.throws(() => createRateLimiter({ authLimit: -1 }), /authLimit/);
   assert.throws(() => createRateLimiter({ now: 42 }), /now/);
+});
+
+test("los intentos fallidos de Basic Auth comparten el límite estricto entre páginas protegidas", () => {
+  const limiter = createRateLimiter({
+    authLimit: 2,
+    generalLimit: 5,
+    isAuthRequest: (req) => req.headers.authorization !== "Basic valido"
+  });
+  assert.equal(request(limiter, { path: "/admin.html" }).passed, true);
+  assert.equal(request(limiter, { path: "/bootstrap.html" }).passed, true);
+  assert.equal(request(limiter, { path: "/chofer.html" }).statusCode, 429);
+  assert.equal(request(limiter, {
+    path: "/admin.html",
+    headers: { authorization: "Basic valido" }
+  }).passed, true);
 });
