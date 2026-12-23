@@ -1,13 +1,13 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "puerta-costa-staging",
+  "name": "puerta-costa",
   "main": "./worker.mjs",
   "compatibility_date": "2026-12-23",
   "compatibility_flags": [
     "nodejs_compat",
     "nodejs_compat_populate_process_env"
   ],
-  "workers_dev": true,
+  "workers_dev": false,
   "preview_urls": false,
   "hyperdrive": [
     {
