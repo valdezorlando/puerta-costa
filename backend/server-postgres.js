@@ -77,7 +77,7 @@ if (stagingMode && (
 
 function hasValidStagingAuthorization(req) {
   const header = req.get("authorization") || "";
-  const match = /^Basic\\s+([A-Za-z0-9+/=]+)$/i.exec(header);
+  const match = /^Basic\s+([A-Za-z0-9+/=]+)$/i.exec(header);
   if (!match) return false;
   try {
     const decoded = Buffer.from(match[1], "base64").toString("utf8");
