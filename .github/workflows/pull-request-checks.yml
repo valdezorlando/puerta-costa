@@ -154,15 +154,20 @@ jobs:
           grep -qi 'cache-control: private, no-store' /tmp/puerta-costa-opinar.headers
           grep -qi 'referrer-policy: no-referrer' /tmp/puerta-costa-opinar.headers
           REVIEWS=$(curl -fsS -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/resenas)
+          echo "Public reviews response: $REVIEWS"
           test "$REVIEWS" = "[]"
           BOOTSTRAP_STATUS=$(curl -sS -o /tmp/puerta-costa-bootstrap.json -w '%{http_code}' -u "$BASIC_USER:$BASIC_PASSWORD" -H "Content-Type: application/json" -H "X-Bootstrap-Token: $BOOTSTRAP_TOKEN" -d "{\"username\":\"ci-admin\",\"password\":\"$BOOTSTRAP_PASSWORD\"}" http://127.0.0.1:8787/auth/bootstrap)
+          echo "Admin bootstrap status: $BOOTSTRAP_STATUS"
           test "$BOOTSTRAP_STATUS" = "201"
           LOGIN_STATUS=$(curl -sS -o /tmp/puerta-costa-login.json -w '%{http_code}' -u "$BASIC_USER:$BASIC_PASSWORD" -H "Content-Type: application/json" -d "{\"username\":\"ci-admin\",\"password\":\"$BOOTSTRAP_PASSWORD\"}" http://127.0.0.1:8787/auth/login)
+          echo "Admin login status: $LOGIN_STATUS"
           test "$LOGIN_STATUS" = "200"
           grep -q '"rol":"admin"' /tmp/puerta-costa-login.json
           BACKEND_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/backend/server-postgres.js)
+          echo "Backend source path status: $BACKEND_STATUS"
           test "$BACKEND_STATUS" = "404"
           PRIVATE_TEXT_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/imagenes/about.txt)
+          echo "Private text path status: $PRIVATE_TEXT_STATUS"
           test "$PRIVATE_TEXT_STATUS" = "404"
           curl -sS -D /tmp/puerta-costa-root.headers -o /dev/null -u "$BASIC_USER:$BASIC_PASSWORD" http://127.0.0.1:8787/
           grep -qi 'x-content-type-options: nosniff' /tmp/puerta-costa-root.headers
