@@ -52,7 +52,7 @@ Aplicada y verificada únicamente en Neon `migration-test` (branch `br-autumn-st
 - `resenas_eventos` para auditoría;
 - trigger que impide crear/actualizar reseñas si el viaje asociado no está finalizado.
 
-Verificación: las cinco migraciones aparecen en `schema_migrations`, existen las cuatro tablas nuevas y `reservas` continúa con 0 filas. Neon `main` no fue modificada. La API y paneles para estos estados todavía no están implementados.
+Verificación en ese corte: las cinco migraciones aparecían en `schema_migrations`, existían las cuatro tablas nuevas y `reservas` tenía 0 filas. Neon `main` no fue modificada. Las APIs y paneles se implementaron luego como candidato separado; ver `AUDITORIA-SEGURIDAD.md`.
 
 
 ## Migraciones 006 y 007 — tramos de ida/vuelta (22/12/2026)
