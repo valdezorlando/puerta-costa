@@ -98,3 +98,15 @@ test("reservation form never displays unapproved legacy tariffs or surcharges", 
   assert.match(app, /window\\.totalNumerico\\s*=\\s*null/);
   assert.match(app, /Precio pendiente de cotización y confirmación de administración/);
 });
+
+
+test("every destination carousel image points to an existing local asset", () => {
+  const homepage = fs.readFileSync(path.join(repositoryRoot, "index.html"), "utf8");
+  const carousel = homepage.match(/<section class="carrusel">([\\s\\S]*?)<\\/section>/);
+  assert.ok(carousel, "destination carousel must exist");
+  const imagePaths = [...carousel[1].matchAll(/<img\\s+src="([^"]+)"/g)].map(match => decodeURIComponent(match[1]));
+  assert.ok(imagePaths.length > 0, "destination carousel must contain images");
+  for (const imagePath of imagePaths) {
+    assert.ok(fs.existsSync(path.join(repositoryRoot, imagePath)), "missing destination image: " + imagePath);
+  }
+});
