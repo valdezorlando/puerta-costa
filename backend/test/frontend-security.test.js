@@ -64,3 +64,49 @@ test("new invitation clients keep bearer tokens out of request URLs", () => {
   assert.doesNotMatch(payment, /fetch\("\/pagos\/detalle\?token=/);
   assert.doesNotMatch(route, /fetch\("\/recorridos\/consentimiento\?token=/);
 });
+
+
+test("homepage displays only reviews approved by the administration", () => {
+  const homepage = fs.readFileSync(path.join(repositoryRoot, "index.html"), "utf8");
+  const app = fs.readFileSync(path.join(repositoryRoot, "app.js"), "utf8");
+  assert.match(homepage, /id="tarjetas-resenas"/);
+  assert.doesNotMatch(homepage, /María Gómez|Juan Pérez|Lucía Ramírez/);
+  assert.doesNotMatch(homepage, /Nos pasaron a buscar puntual|Viajé con mi perro|Repito seguro/);
+  assert.match(app, /fetch\("\/resenas"/);
+  assert.match(app, /review\.respuesta/);
+  assert.match(app, /textContent\s*=\s*review\.comentario/);
+});
+
+
+test("reservation form requires explicit origin, destination, passenger name and trip mode", () => {
+  const homepage = fs.readFileSync(path.join(repositoryRoot, "index.html"), "utf8");
+  assert.match(homepage, /<select name="zona" id="zona" required>/);
+  assert.match(homepage, /<option value="" disabled selected>Elegí tu zona de origen<\/option>/);
+  assert.match(homepage, /<select name="destino" id="destino" required>/);
+  assert.match(homepage, /<option value="" disabled selected>Elegí tu destino<\/option>/);
+  assert.match(homepage, /id="nombre_pasajero" required/);
+  assert.match(homepage, /name="tipo_viaje" id="ida" value="ida" required/);
+  assert.match(homepage, /name="tipo_contratacion" id="butaca" value="butaca" required/);
+});
+
+
+test("reservation form never displays unapproved legacy tariffs or surcharges", () => {
+  const app = fs.readFileSync(path.join(repositoryRoot, "app.js"), "utf8");
+  assert.doesNotMatch(app, /const precioBase\s*=\s*\\{/);
+  assert.doesNotMatch(app, /const recargoZona\s*=\s*\\{/);
+  assert.doesNotMatch(app, /Precio orientativo:/);
+  assert.match(app, /window\.totalNumerico\s*=\s*null/);
+  assert.match(app, /Precio pendiente de cotización y confirmación de administración/);
+});
+
+
+test("every destination carousel image points to an existing local asset", () => {
+  const homepage = fs.readFileSync(path.join(repositoryRoot, "index.html"), "utf8");
+  const carousel = homepage.match(/<section class="carrusel">([\s\S]*?)<\/section>/);
+  assert.ok(carousel, "destination carousel must exist");
+  const imagePaths = [...carousel[1].matchAll(/<img\s+src="([^"]+)"/g)].map(match => decodeURIComponent(match[1]));
+  assert.ok(imagePaths.length > 0, "destination carousel must contain images");
+  for (const imagePath of imagePaths) {
+    assert.ok(fs.existsSync(path.join(repositoryRoot, imagePath)), "missing destination image: " + imagePath);
+  }
+});

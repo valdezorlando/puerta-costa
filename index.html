@@ -48,7 +48,7 @@
 <section class="carrusel">
     <div class="carrusel-contenedor">
         <div class="carrusel-item">
-            <img src="imagenes/San Clemente.jpeg" alt="San Clemente del Tuyú">
+            <img src="imagenes/San%20Clemente.jpeg" alt="San Clemente del Tuyú">
             <div class="texto-lugar"><h3>San Clemente del Tuyú</h3><p>La puerta de entrada a la Costa Atlántica bonaerense, con el famoso Mundo Marino y extensas playas de arena fina.</p></div>
         </div>
         <div class="carrusel-item">
@@ -64,15 +64,15 @@
             <div class="texto-lugar"><h3>Mar del Tuyú</h3><p>Balneario tranquilo y familiar, entre Santa Teresita y Costa del Este.</p></div>
         </div>
         <div class="carrusel-item">
-            <img src="imagenes/aguas_verdes.jfif" alt="Aguas Verdes">
+            <img src="imagenes/fondo_playa.avif" alt="Vista general de la costa atlántica · Aguas Verdes">
             <div class="texto-lugar"><h3>Aguas Verdes</h3><p>Playas amplias y arboladas, uno de los balnearios más verdes del Partido de la Costa.</p></div>
         </div>
         <div class="carrusel-item">
-            <img src="imagenes/san_bernardo.jfif" alt="San Bernardo">
+            <img src="imagenes/fondo_playa2.avif" alt="Vista general de la costa atlántica · San Bernardo">
             <div class="texto-lugar"><h3>San Bernardo</h3><p>Reconocido por su bosque de pinos y eucaliptos junto al mar, uno de los más elegidos por familias.</p></div>
         </div>
         <div class="carrusel-item">
-            <img src="imagenes/mar_de_ajo.jfif" alt="Mar de Ajó">
+            <img src="imagenes/fondo_playa.avif" alt="Vista general de la costa atlántica · Mar de Ajó">
             <div class="texto-lugar"><h3>Mar de Ajó</h3><p>Uno de los balnearios más antiguos de la zona, con una rambla clásica y ambiente familiar.</p></div>
         </div>
         <div class="carrusel-item">
@@ -80,7 +80,7 @@
             <div class="texto-lugar"><h3>Pinamar</h3><p>Diseñada en los años 40 en medio de las dunas y los pinos, es uno de los destinos más sofisticados de la costa.</p></div>
         </div>
         <div class="carrusel-item">
-            <img src="imagenes/villa_gesell.jfif" alt="Villa Gesell">
+            <img src="imagenes/fondo_playa2.avif" alt="Vista general de la costa atlántica · Villa Gesell">
             <div class="texto-lugar"><h3>Villa Gesell</h3><p>Fundada por Carlos Gesell, combina playas extensas con una peatonal llena de vida en temporada.</p></div>
         </div>
         <div class="carrusel-item">
@@ -96,7 +96,7 @@
             <div class="texto-lugar"><h3>Santa Clara del Mar</h3><p>Balneario familiar con playas amplias, a pocos kilómetros de Mar del Plata.</p></div>
         </div>
         <div class="carrusel-item">
-            <img src="imagenes/mar_del_plata.jfif" alt="Mar del Plata">
+            <img src="imagenes/fondo_playa.avif" alt="Vista general de la costa atlántica · Mar del Plata">
             <div class="texto-lugar"><h3>Mar del Plata</h3><p>La ciudad balnearia más importante del país, con la histórica playa Bristol y una amplia oferta turística.</p></div>
         </div>
         <div class="carrusel-item">
@@ -106,27 +106,11 @@
     </div>
 </section>
 
-<section class="resenas">
-    <h2>Lo que dicen nuestros pasajeros</h2>
-    <div class="tarjetas-resenas">
-        <div class="resena">
-            <div class="avatar">MG</div>
-            <div class="estrellas">★★★★★</div>
-            <p>"Nos pasaron a buscar puntual y el auto impecable. Mucho mejor que el micro con los chicos chiquitos."</p>
-            <p class="nombre-resena">María Gómez</p>
-        </div>
-        <div class="resena">
-            <div class="avatar">JP</div>
-            <div class="estrellas">★★★★★</div>
-            <p>"Viajé con mi perro y no tuve ningún problema, el chofer muy amable en todo momento."</p>
-            <p class="nombre-resena">Juan Pérez</p>
-        </div>
-        <div class="resena">
-            <div class="avatar">LR</div>
-            <div class="estrellas">★★★★☆</div>
-            <p>"Buen servicio, cómodo y directo hasta la puerta de casa. Repito seguro."</p>
-            <p class="nombre-resena">Lucía Ramírez</p>
-        </div>
+<section class="resenas" aria-labelledby="titulo-resenas">
+    <h2 id="titulo-resenas">Opiniones de pasajeros</h2>
+    <p>Publicamos únicamente opiniones reales recibidas después de un viaje y revisadas por Puerta Costa.</p>
+    <div class="tarjetas-resenas" id="tarjetas-resenas" aria-live="polite">
+        <p>Cargando opiniones publicadas…</p>
     </div>
 </section>
 
@@ -135,16 +119,16 @@
     <p>Completá el formulario para reservar tu viaje a la costa. Te contactaremos para confirmar los detalles.</p>
 
     <form action="">
-        <select name="zona" id="zona">
-            <option value="origen">origen</option>
+        <select name="zona" id="zona" required>
+            <option value="" disabled selected>Elegí tu zona de origen</option>
             <option value="capital federal">caba</option>
             <option value="zona norte">zona norte</option>
             <option value="zona sur">zona sur</option>
             <option value="zona oeste">zona oeste</option>
         </select>
 
-        <select name="destino" id="destino">
-            <option value="destino">destino</option>
+        <select name="destino" id="destino" required>
+            <option value="" disabled selected>Elegí tu destino</option>
             <optgroup label="Partido de la Costa">
                 <option value="San Clemente del Tuyú">San Clemente del Tuyú</option>
                 <option value="Las toninas">Las toninas</option>
@@ -165,7 +149,7 @@
             </optgroup>
         </select>
 
-        <input type="text" id="nombre_pasajero" placeholder="Tu nombre" style="width:100%;padding:10px;margin-bottom:10px;border-radius:6px;border:1px solid #ccc;box-sizing:border-box;">
+        <input type="text" id="nombre_pasajero" required maxlength="120" autocomplete="name" placeholder="Tu nombre" style="width:100%;padding:10px;margin-bottom:10px;border-radius:6px;border:1px solid #ccc;box-sizing:border-box;">
 
         <input type="tel" id="telefono_pasajero" placeholder="Tu WhatsApp (opcional, para avisarte cuando llegue el auto)" style="width:100%;padding:10px;margin-bottom:10px;border-radius:6px;border:1px solid #ccc;box-sizing:border-box;">
 
@@ -182,7 +166,7 @@
         <input type="hidden" id="lng_destino">
 
         <div class="radio">
-            <input type="radio" name="tipo_viaje" id="ida" value="ida">
+            <input type="radio" name="tipo_viaje" id="ida" value="ida" required>
             <label for="ida">ida</label>
         </div>
         <div class="radio">
@@ -195,7 +179,7 @@
         </div>
 
         <div class="radio">
-            <input type="radio" name="tipo_contratacion" id="butaca" value="butaca">
+            <input type="radio" name="tipo_contratacion" id="butaca" value="butaca" required>
             <label for="butaca">asiento compartido</label>
         </div>
         <div class="radio">

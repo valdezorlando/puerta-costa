@@ -1,0 +1,32 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "puerta-costa",
+  "main": "./worker.mjs",
+  "compatibility_date": "2026-12-23",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "nodejs_compat_populate_process_env"
+  ],
+  "workers_dev": true,
+  "preview_urls": false,
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "cb13cde7552246aa9bd4f0e33c7610fc"
+    }
+  ],
+  "assets": {
+    "directory": "./",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "vars": {
+    "NODE_ENV": "production",
+    "APP_STAGE": "staging",
+    "TRUST_PROXY": "true",
+    "DETOUR_CONSENT_THRESHOLD_MINUTES": "15",
+    "STAGING_BASIC_USER": "pc-staging",
+    "PC_WORKERS_RUNTIME": "1"
+  },
+  "account_id": "bac4a1a0d5ebf74b9134fa6c659bade7"
+}

@@ -54,14 +54,8 @@ radioIda.addEventListener("change", actualizarCamposFecha);
 radioVuelta.addEventListener("change", actualizarCamposFecha);
 radioIdaVuelta.addEventListener("change", actualizarCamposFecha);
 
-const precioBase = {
-    "San Clemente del Tuyú": 70000, "Las toninas": 70000, "santa teresita": 70000, "mar del tuyo": 70000,
-    "aguas verdes": 70000, "San Bernardo": 70000, "mar de ajo": 70000, "Villa Gesell": 80000, "Pinamar": 80000,
-    "Mar Chiquita": 90000, "mar de cobo": 90000, "Santa Clara Del Mar": 90000, "mar del plata": 90000, "Miramar": 100000
-};
-
-const recargoZona = { "origen": 0, "capital federal": 0, "zona norte": 20000, "zona sur": 0, "zona oeste": 15000 };
-
+// Las tarifas por destino, zona y equipaje no están aprobadas por administración.
+// No mostrar importes heredados: cada solicitud queda pendiente de cotización.
 const checkReposera = document.getElementById("reposera");
 const checkCarpa = document.getElementById("carpa");
 const checkHeladerita = document.getElementById("heladerita");
@@ -70,30 +64,13 @@ const selectZona = document.getElementById("zona");
 const selectDestino = document.getElementById("destino");
 const resumenPrecio = document.getElementById("resumen-precio");
 
-window.totalNumerico = 0;
+window.totalNumerico = null;
 
 function calcularPrecio() {
-    const destino = selectDestino.value;
-    const zona = selectZona.value;
-    const base = precioBase[destino] || 0;
-    const recargo = recargoZona[zona] || 0;
-    let total = 0;
-
-    if (radioButaca.checked) {
-        const cantidadButacas = document.querySelectorAll(".seleccionado").length;
-        total = (base + recargo) * cantidadButacas;
-    } else if (radioEclusivo.checked) {
-        total = (base + recargo) * 5;
-    }
-
-    if (checkReposera.checked) total += 5000;
-    if (checkCarpa.checked) total += 5000;
-    if (checkHeladerita.checked) total += 5000;
-    if (checkMaletaAdicional.checked) total += 5000;
-
-    window.totalNumerico = total;
-    resumenPrecio.textContent = "Precio orientativo: $" + total.toLocaleString("es-AR") + " · Sujeto a confirmación de administración.";
-    return total;
+    // Los precios sólo se fijan desde el panel administrativo tras revisar el recorrido.
+    window.totalNumerico = null;
+    resumenPrecio.textContent = "Precio pendiente de cotización y confirmación de administración.";
+    return null;
 }
 
 let avisoDisponibilidad = document.getElementById("aviso-disponibilidad");
@@ -242,7 +219,7 @@ function mostrarResumen() {
         direccionDestino: document.getElementById("direccion_destino").value,
         latDestino: parseFloat(document.getElementById("lat_destino").value) || null,
         lngDestino: parseFloat(document.getElementById("lng_destino").value) || null,
-        total: total
+        total: window.totalNumerico
     };
 
     fetch("/reservas", {
@@ -250,8 +227,16 @@ function mostrarResumen() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(datosReserva)
     })
-    .then(function(respuesta) {
-        return respuesta.json().then(function(data) { return { ok: respuesta.ok, data: data }; });
+    .then(async function(respuesta) {
+        const contentType = respuesta.headers.get("content-type") || "";
+        let data = {};
+        if (contentType.includes("application/json")) {
+            data = await respuesta.json();
+        } else {
+            const body = await respuesta.text();
+            data.error = body || ("El servidor respondió HTTP " + respuesta.status);
+        }
+        return { ok: respuesta.ok, data: data };
     })
     .then(function(resultado) {
         const confirmacion = document.getElementById("confirmacion-servidor");
@@ -368,3 +353,54 @@ crearBuscadorDireccion({
     idBusqueda: "buscar_direccion_destino", idMapa: "mapa-destino", idDireccion: "direccion_destino",
     idLat: "lat_destino", idLng: "lng_destino", vistaInicial: [-36.6, -56.7], zoomInicial: 9
 });
+
+// Las opiniones públicas provienen exclusivamente de reseñas aprobadas por administración.
+// Se construyen con textContent para que el contenido enviado por pasajeros nunca se interprete como HTML.
+async function cargarResenasPublicas() {
+    const root = document.getElementById("tarjetas-resenas");
+    if (!root) return;
+    try {
+        const response = await fetch("/resenas", {
+            headers: { Accept: "application/json" },
+            cache: "no-store"
+        });
+        if (!response.ok) throw new Error("No se pudieron consultar las opiniones");
+        const reviews = await response.json();
+        root.replaceChildren();
+        if (!Array.isArray(reviews) || reviews.length === 0) {
+            const empty = document.createElement("p");
+            empty.textContent = "Todavía no hay opiniones publicadas. Después de tu viaje vas a poder compartir la tuya.";
+            root.appendChild(empty);
+            return;
+        }
+        for (const review of reviews) {
+            const card = document.createElement("article");
+            card.className = "resena";
+            const stars = document.createElement("div");
+            stars.className = "estrellas";
+            const score = Math.max(1, Math.min(5, Number(review.puntaje) || 0));
+            stars.textContent = "★".repeat(score) + "☆".repeat(5 - score);
+            stars.setAttribute("aria-label", score + " de 5 estrellas");
+            const comment = document.createElement("p");
+            comment.textContent = review.comentario || "El pasajero calificó su experiencia.";
+            const author = document.createElement("p");
+            author.className = "nombre-resena";
+            author.textContent = review.nombrePublico || "Pasajero verificado";
+            card.append(stars, comment, author);
+            if (review.respuesta) {
+                const reply = document.createElement("p");
+                reply.className = "respuesta-resena";
+                reply.textContent = "Respuesta de Puerta Costa: " + review.respuesta;
+                card.appendChild(reply);
+            }
+            root.appendChild(card);
+        }
+    } catch (error) {
+        root.replaceChildren();
+        const notice = document.createElement("p");
+        notice.textContent = "No pudimos cargar las opiniones en este momento.";
+        root.appendChild(notice);
+        console.error("Error al cargar opiniones públicas:", error);
+    }
+}
+cargarResenasPublicas();

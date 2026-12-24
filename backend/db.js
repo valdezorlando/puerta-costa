@@ -1,13 +1,22 @@
 "use strict";
 
-const { Pool } = require("pg");
+const { Pool, Client } = require("pg");
 const { buildPoolOptions } = require("./db-config");
 
-const pool = new Pool(buildPoolOptions());
+let pool;
+let withRequestClient;
 
-pool.on("error", (error) => {
-  console.error("Error inesperado en una conexión PostgreSQL inactiva:", error.message);
-});
+if (process.env.PC_WORKERS_RUNTIME === "1") {
+  const { AsyncLocalStorage } = require("node:async_hooks");
+  const { createWorkerDatabase } = require("./worker-db");
+  ({ pool, withRequestClient } = createWorkerDatabase({ Client, AsyncLocalStorage }));
+} else {
+  pool = new Pool(buildPoolOptions());
+  pool.on("error", (error) => {
+    console.error("Error inesperado en una conexión PostgreSQL inactiva:", error.message);
+  });
+  withRequestClient = async (_connectionString, callback) => callback();
+}
 
 async function withTransaction(callback) {
   const client = await pool.connect();
@@ -24,4 +33,4 @@ async function withTransaction(callback) {
   }
 }
 
-module.exports = { pool, withTransaction };
+module.exports = { pool, withTransaction, withRequestClient };

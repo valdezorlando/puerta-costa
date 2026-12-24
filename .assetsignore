@@ -1,0 +1,29 @@
+# Publicar sólo archivos expresamente aprobados. El Worker ejecuta primero
+# y aplica Basic Auth y la allowlist de rutas antes de consultar ASSETS.
+*
+!index.html
+!admin.html
+!bootstrap.html
+!chofer.html
+!opinar.html
+!pagar.html
+!privacidad.html
+!recorrido.html
+!admin.js
+!app.js
+!bootstrap.js
+!chofer.js
+!opinar.js
+!pagar.js
+!recorrido.js
+!estilo.css
+!favicon.png
+!imagenes/
+!imagenes/*.avif
+!imagenes/*.jpg
+!imagenes/*.jpeg
+!imagenes/*.jfif
+!imagenes/*.png
+!imagenes/*.webp
+!imagenes/*.ico
+!imagenes/*.webmanifest

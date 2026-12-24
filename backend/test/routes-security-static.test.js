@@ -61,7 +61,23 @@ test("toda mutación administrativa o de chofer exige protección CSRF", () => {
 test("el limitador cubre los intentos Basic Auth antes del desafío del staging", () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "server-postgres.js"), "utf8");
   const limiter = source.indexOf("app.use(rateLimiter)");
-  const basicAuth = source.indexOf('if (!stagingMode || req.path === "/health" || hasValidStagingAuthorization(req))');
+  const basicAuth = source.indexOf('if (!stagingMode || req.path === "/health" ||');
   assert.ok(limiter >= 0 && basicAuth > limiter);
   assert.match(source, /failedStagingAuth/);
+  assert.match(source, /stagingCredentialsConfigured/);
+  assert.match(source, /Staging bloqueado: faltan credenciales Basic Auth/);
+});
+
+
+test("el staging permite la portada y el envío público limitado de solicitudes sin Basic Auth", () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "server-postgres.js"), "utf8");
+  assert.match(source, /function isPublicStagingPreviewRequest/);
+  for (const publicPath of ["/", "/index.html", "/app.js", "/estilo.css", "/favicon.png", "/privacidad.html", "/resenas"]) {
+    assert.ok(source.includes(`"${publicPath}"`), "ruta pública ausente: " + publicPath);
+  }
+  assert.match(source, /req\.path === "\/disponibilidad"/);
+  assert.match(source, /req\.method === "POST" && req\.path === "\/reservas"/);
+  assert.match(source, /app\.post\("\/reservas", reservationRateLimiter/);
+  assert.match(source, /windowMs: 15 \* 60 \* 1000/);
+  assert.match(source, /isPublicStagingPreviewRequest\(req\)/);
 });

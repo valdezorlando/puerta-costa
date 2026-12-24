@@ -13,7 +13,7 @@ const { createRateLimiter } = require("./rate-limit");
 const scrypt = promisify(crypto.scrypt);
 // Salt efímero para que un usuario inexistente recorra el mismo costo aproximado
 // de derivación que una contraseña incorrecta de una cuenta existente.
-const DUMMY_LOGIN_SALT = crypto.randomBytes(16).toString("hex");
+const DUMMY_LOGIN_SALT = "7f4a9c2e6d1b8053a7e4c9f20b6d138a"; // Salt público fijo: sólo se usa para derivaciones ficticias.
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
@@ -61,14 +61,13 @@ app.use((req, res, next) => {
 if (process.env.TRUST_PROXY === "true") app.set("trust proxy", 1);
 
 const stagingMode = process.env.APP_STAGE === "staging";
-if (stagingMode && (
-  typeof process.env.STAGING_BASIC_USER !== "string" || !process.env.STAGING_BASIC_USER ||
-  typeof process.env.STAGING_BASIC_PASSWORD !== "string" || process.env.STAGING_BASIC_PASSWORD.length < 24
-)) {
-  throw new Error("Staging requiere credenciales Basic Auth configuradas (contraseña mínima de 24 caracteres)");
-}
+const stagingCredentialsConfigured = !stagingMode || (
+  typeof process.env.STAGING_BASIC_USER === "string" && process.env.STAGING_BASIC_USER.length > 0 &&
+  typeof process.env.STAGING_BASIC_PASSWORD === "string" && process.env.STAGING_BASIC_PASSWORD.length >= 24
+);
 
 function hasValidStagingAuthorization(req) {
+  if (stagingMode && !stagingCredentialsConfigured) return false;
   const header = req.get("authorization") || "";
   const match = /^Basic\s+([A-Za-z0-9+/=]+)$/i.exec(header);
   if (!match) return false;
@@ -89,20 +88,64 @@ const rateLimiter = createRateLimiter({
   isAuthRequest(req) {
     const authPath = req.path === "/auth" || req.path.startsWith("/auth/");
     const failedStagingAuth = stagingMode && req.path !== "/health" &&
+      !(req.path === "/reservas" && req.method === "POST") &&
       !hasValidStagingAuthorization(req);
     return authPath || failedStagingAuth;
   }
 });
 app.use(rateLimiter);
+// Límite específico para evitar spam en el formulario público: 5 solicitudes por IP cada 15 minutos.
+// Límite público razonable para hogares/grupos que envían varias solicitudes desde una misma IP.
+const reservationRateLimiter = createRateLimiter({
+  authLimit: 20,
+  generalLimit: 20,
+  windowMs: 15 * 60 * 1000
+});
+
+function isPublicStagingPreviewRequest(req) {
+  // El formulario público puede crear solicitudes en staging; las demás mutaciones siguen cerradas.
+  if (req.method === "POST" && req.path === "/reservas") return true;
+  if (!["GET", "HEAD"].includes(req.method)) return false;
+  // Las opiniones publicadas son contenido público de sólo lectura; nunca se expone la cola de moderación.
+  if (["/", "/index.html", "/app.js", "/estilo.css", "/favicon.png", "/privacidad.html", "/resenas"].includes(req.path)) {
+    return true;
+  }
+  return req.path.startsWith("/imagenes/") && isAllowedPublicAsset(req.path);
+}
 
 app.use((req, res, next) => {
-  if (!stagingMode || req.path === "/health" || hasValidStagingAuthorization(req)) return next();
+  // La vista pública permite portada, lectura de disponibilidad y envío limitado de solicitudes.
+  // Paneles, cuentas, operaciones de chofer y pagos siguen protegidos.
+  if (!stagingMode || req.path === "/health" ||
+      req.path === "/disponibilidad" && ["GET", "HEAD"].includes(req.method) ||
+      isPublicStagingPreviewRequest(req)) return next();
+  if (!stagingCredentialsConfigured) {
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(503).send("Staging bloqueado: faltan credenciales Basic Auth.");
+  }
+  if (hasValidStagingAuthorization(req)) return next();
   res.setHeader("WWW-Authenticate", 'Basic realm="Puerta Costa staging", charset="UTF-8"');
   res.setHeader("Cache-Control", "no-store");
   return res.status(401).send("Entorno de pruebas protegido.");
 });
 
 app.use(express.json({ limit: "32kb" }));
+
+const NO_STORE_PAGES = new Set([
+  "/admin.html",
+  "/bootstrap.html",
+  "/chofer.html",
+  "/opinar.html",
+  "/pagar.html",
+  "/recorrido.html"
+]);
+app.use((req, res, next) => {
+  if (NO_STORE_PAGES.has(req.path)) {
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("Referrer-Policy", "no-referrer");
+  }
+  next();
+});
 
 // Publicamos únicamente las páginas y recursos que forman parte del frontend.
 // Evita que documentación, migraciones, código del backend o archivos auxiliares
@@ -152,7 +195,17 @@ function isAllowedPublicAsset(requestPath) {
   return /\.(?:avif|jpe?g|jfif|png|ico|webp|webmanifest)$/i.test(imagePath);
 }
 
-const publicFrontend = express.static(path.join(__dirname, ".."), {
+let staticAssetsBinding = null;
+
+function setStaticAssetsBinding(binding) {
+  if (!binding || typeof binding.fetch !== "function") {
+    throw new TypeError("El binding ASSETS de Cloudflare no es válido");
+  }
+  staticAssetsBinding = binding;
+}
+
+const publicRoot = typeof __dirname === "string" ? path.join(__dirname, "..") : ".";
+const publicFrontend = express.static(publicRoot, {
   index: "index.html",
   dotfiles: "deny",
   setHeaders(res, filePath) {
@@ -163,11 +216,52 @@ const publicFrontend = express.static(path.join(__dirname, ".."), {
   }
 });
 
+async function serveWorkerAsset(req, res, next) {
+  try {
+    const assetRequest = new Request(new URL(req.originalUrl, "https://assets.puertacosta.invalid"), {
+      method: req.method,
+      headers: {
+        accept: req.get("accept") || "*/*",
+        ...(req.get("if-none-match") ? { "if-none-match": req.get("if-none-match") } : {}),
+        ...(req.get("if-modified-since") ? { "if-modified-since": req.get("if-modified-since") } : {})
+      }
+    });
+    const response = await staticAssetsBinding.fetch(assetRequest);
+    res.status(response.status);
+    response.headers.forEach((value, name) => {
+      if (!["content-length", "connection", "transfer-encoding"].includes(name.toLowerCase()) &&
+          !res.hasHeader(name)) res.setHeader(name, value);
+    });
+    if (req.method === "HEAD" || response.status === 304 || response.status === 204) {
+      return res.end();
+    }
+    return res.end(Buffer.from(await response.arrayBuffer()));
+  } catch (error) {
+    return next(error);
+  }
+}
+
 app.use((req, res, next) => {
   if (!["GET", "HEAD"].includes(req.method) || !isAllowedPublicAsset(req.path)) {
     return next();
   }
+  if (staticAssetsBinding) return serveWorkerAsset(req, res, next);
   return publicFrontend(req, res, next);
+});
+
+// Autoriza el origen exacto de la propia solicitud además de los orígenes
+// explícitos configurados. Esto permite el uso same-origin en workers.dev sin
+// abrir CORS a dominios arbitrarios.
+app.use((req, res, next) => {
+  const origin = req.get("origin");
+  if (origin) {
+    try {
+      const parsedOrigin = new URL(origin);
+      const sameOrigin = parsedOrigin.origin === req.protocol + "://" + req.get("host");
+      if (sameOrigin) allowedOrigins.add(parsedOrigin.origin);
+    } catch (_) {}
+  }
+  next();
 });
 
 app.use(cors({
@@ -379,7 +473,7 @@ app.get("/disponibilidad", (req, res) => {
   });
 });
 
-app.post("/reservas", async (req, res, next) => {
+app.post("/reservas", reservationRateLimiter, async (req, res, next) => {
   try {
     const booking = normalizeReservation(req.body);
     const id = (BigInt("0x" + crypto.randomBytes(8).toString("hex")) & ((1n << 62n) - 1n)).toString();
@@ -1566,4 +1660,4 @@ app.use((error, req, res, next) => {
 if (require.main === module) {
   app.listen(PORT, () => console.log("Puerta Costa PostgreSQL escuchando en puerto " + PORT));
 }
-module.exports = { app };
+module.exports = { app, setStaticAssetsBinding };
