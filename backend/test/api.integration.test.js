@@ -45,7 +45,12 @@ if (!process.env.DATABASE_URL) {
     return { response, data: await response.json().catch(() => ({})) };
   };
   const futureDate = (days) => {
-    const date = new Date();
+    // El backend compara fechas con el día calendario de Argentina; el fixture
+    // debe usar la misma zona horaria para no fallar alrededor de la medianoche UTC.
+    const todayArgentina = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Argentina/Buenos_Aires"
+    }).format(new Date());
+    const date = new Date(todayArgentina + "T00:00:00.000Z");
     date.setUTCDate(date.getUTCDate() + days);
     return date.toISOString().slice(0, 10);
   };
