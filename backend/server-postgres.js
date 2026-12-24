@@ -106,7 +106,8 @@ function isPublicStagingPreviewRequest(req) {
   // El formulario público puede crear solicitudes en staging; las demás mutaciones siguen cerradas.
   if (req.method === "POST" && req.path === "/reservas") return true;
   if (!["GET", "HEAD"].includes(req.method)) return false;
-  if (["/", "/index.html", "/app.js", "/estilo.css", "/favicon.png", "/privacidad.html"].includes(req.path)) {
+  // Las opiniones publicadas son contenido público de sólo lectura; nunca se expone la cola de moderación.
+  if (["/", "/index.html", "/app.js", "/estilo.css", "/favicon.png", "/privacidad.html", "/resenas"].includes(req.path)) {
     return true;
   }
   return req.path.startsWith("/imagenes/") && isAllowedPublicAsset(req.path);
