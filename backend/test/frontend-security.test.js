@@ -88,3 +88,13 @@ test("reservation form requires explicit origin, destination, passenger name and
   assert.match(homepage, /name="tipo_viaje" id="ida" value="ida" required/);
   assert.match(homepage, /name="tipo_contratacion" id="butaca" value="butaca" required/);
 });
+
+
+test("reservation form never displays unapproved legacy tariffs or surcharges", () => {
+  const app = fs.readFileSync(path.join(repositoryRoot, "app.js"), "utf8");
+  assert.doesNotMatch(app, /const precioBase\\s*=\\s*\\{/);
+  assert.doesNotMatch(app, /const recargoZona\\s*=\\s*\\{/);
+  assert.doesNotMatch(app, /Precio orientativo:/);
+  assert.match(app, /window\\.totalNumerico\\s*=\\s*null/);
+  assert.match(app, /Precio pendiente de cotización y confirmación de administración/);
+});
