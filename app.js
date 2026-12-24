@@ -54,14 +54,8 @@ radioIda.addEventListener("change", actualizarCamposFecha);
 radioVuelta.addEventListener("change", actualizarCamposFecha);
 radioIdaVuelta.addEventListener("change", actualizarCamposFecha);
 
-const precioBase = {
-    "San Clemente del Tuyú": 70000, "Las toninas": 70000, "santa teresita": 70000, "mar del tuyo": 70000,
-    "aguas verdes": 70000, "San Bernardo": 70000, "mar de ajo": 70000, "Villa Gesell": 80000, "Pinamar": 80000,
-    "Mar Chiquita": 90000, "mar de cobo": 90000, "Santa Clara Del Mar": 90000, "mar del plata": 90000, "Miramar": 100000
-};
-
-const recargoZona = { "origen": 0, "capital federal": 0, "zona norte": 20000, "zona sur": 0, "zona oeste": 15000 };
-
+// Las tarifas por destino, zona y equipaje no están aprobadas por administración.
+// No mostrar importes heredados: cada solicitud queda pendiente de cotización.
 const checkReposera = document.getElementById("reposera");
 const checkCarpa = document.getElementById("carpa");
 const checkHeladerita = document.getElementById("heladerita");
@@ -70,39 +64,13 @@ const selectZona = document.getElementById("zona");
 const selectDestino = document.getElementById("destino");
 const resumenPrecio = document.getElementById("resumen-precio");
 
-window.totalNumerico = 0;
+window.totalNumerico = null;
 
 function calcularPrecio() {
-    const destino = String(selectDestino.value || "").trim().toLocaleLowerCase("es-AR");
-    const zona = selectZona.value;
-    const base = Object.entries(precioBase).find(function(par) {
-        return par[0].toLocaleLowerCase("es-AR") === destino;
-    });
-    const recargo = recargoZona[zona] || 0;
-
-    // No inventamos una tarifa para un vehículo exclusivo ni mostramos $0 como cotización.
-    if (radioEclusivo.checked) {
-        window.totalNumerico = null;
-        resumenPrecio.textContent = "Precio pendiente de cotización · Sujeto a confirmación de administración.";
-        return null;
-    }
-
-    const cantidadButacas = document.querySelectorAll(".seleccionado").length;
-    if (!radioButaca.checked || !base || cantidadButacas === 0) {
-        window.totalNumerico = null;
-        resumenPrecio.textContent = "Precio pendiente de confirmación de administración.";
-        return null;
-    }
-
-    let total = (Number(base[1]) + recargo) * cantidadButacas;
-    if (checkReposera.checked) total += 5000;
-    if (checkCarpa.checked) total += 5000;
-    if (checkHeladerita.checked) total += 5000;
-    if (checkMaletaAdicional.checked) total += 5000;
-
-    window.totalNumerico = total;
-    resumenPrecio.textContent = "Precio orientativo: $" + total.toLocaleString("es-AR") + " · Sujeto a confirmación de administración.";
-    return total;
+    // Los precios sólo se fijan desde el panel administrativo tras revisar el recorrido.
+    window.totalNumerico = null;
+    resumenPrecio.textContent = "Precio pendiente de cotización y confirmación de administración.";
+    return null;
 }
 
 let avisoDisponibilidad = document.getElementById("aviso-disponibilidad");
