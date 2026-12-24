@@ -78,6 +78,10 @@ if (!process.env.DATABASE_URL) {
       // El servidor sólo debe publicar los recursos explícitamente autorizados.
       const publicIndex = await request("/");
       assert.equal(publicIndex.response.status, 200);
+      const publicReviewsWithoutAuth = await fetch(base + "/resenas");
+      assert.equal(publicReviewsWithoutAuth.status, 200,
+        "la portada debe poder consultar reseñas publicadas sin abrir el panel administrativo");
+      assert.deepEqual(await publicReviewsWithoutAuth.json(), []);
       const publicImage = await request("/imagenes/San%20Clemente.jpeg");
       assert.equal(publicImage.response.status, 200);
       for (const privatePath of [
